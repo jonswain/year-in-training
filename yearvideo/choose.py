@@ -201,6 +201,11 @@ def finale(core: dict, events: list[dict], places: list[dict], longest_: list[di
     return good[: len(good) // 2 * 2]
 
 
+def own_bars(person: Path, scene: str) -> int:
+    found = re.search(r"export const bars\s*=\s*(\d+)", (person / "scenes" / f"{scene}.tsx").read_text(encoding="utf-8"))
+    return int(found[1]) if found else 3
+
+
 def build(person: Path, cfg: dict, today: dt.date | None = None) -> tuple[dict, dict[str, str], dict[str, str]]:
     """The data file, the reason for each scene left out, and what is notable about each scene (and, under "colours", any warnings)."""
     m = sessions.load(person, cfg)
@@ -255,8 +260,7 @@ def build(person: Path, cfg: dict, today: dt.date | None = None) -> tuple[dict, 
         raise UserError(f"config.toml: unknown scene {', '.join(unknown)}. Choose from {', '.join(everything)}")
     bars = dict(pick.BARS)
     for s in own:
-        found = re.search(r"export const bars\s*=\s*(\d+)", (person / "scenes" / f"{s}.tsx").read_text(encoding="utf-8"))
-        bars[s] = int(found[1]) if found else 3
+        bars[s] = own_bars(person, s)
     bests = [{"name": b["name"], "value": str(b["value"]), "detail": b.get("detail", ""), "date": b["date"]} for b in cfg["bests"]]
     score = pick.scores({**core, "sports": split, "places": places, "homeTurf": turf, "progress": faster, "athlete": kind}, m)
     notes = {s: pick.ALWAYS.get(s) or (score[s][1] if s in score else "made for you") for s in everything}

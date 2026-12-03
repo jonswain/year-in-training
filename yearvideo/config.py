@@ -146,6 +146,15 @@ def sports(v, where: str) -> list[str]:
     return v
 
 
+def captions(c: dict) -> dict:
+    for k, v in c.items():
+        if k in ("title", "finale") or not isinstance(v, dict) or set(v) - {"eyebrow", "headline", "sub", "foot"}:
+            raise UserError(f"config.toml: [captions.{k}] can set eyebrow, headline, sub and foot, on any scene except title and finale")
+        if "headline" in v:
+            v["headline"] = [v["headline"]] if isinstance(v["headline"], str) else [str(line) for line in v["headline"]]
+    return c
+
+
 def load(path: Path) -> dict:
     try:
         c = tomllib.loads(path.read_text(encoding="utf-8"))
@@ -222,11 +231,7 @@ def load(path: Path) -> dict:
     s = c.setdefault("scenes", {})
     if set(s) - {"seconds", "keep", "skip", "order"} or not isinstance(s.get("seconds", 1), int):
         raise UserError("config.toml: [scenes] can set seconds (a whole number), keep, skip and order")
-    for k, v in c.setdefault("captions", {}).items():
-        if k in ("title", "finale") or not isinstance(v, dict) or set(v) - {"eyebrow", "headline", "sub", "foot"}:
-            raise UserError(f"config.toml: [captions.{k}] can set eyebrow, headline, sub and foot, on any scene except title and finale")
-        if "headline" in v:
-            v["headline"] = [v["headline"]] if isinstance(v["headline"], str) else [str(line) for line in v["headline"]]
+    c["captions"] = captions(c.get("captions", {}))
     if "end" in c:
         c["end"] = day(c["end"], "end")
     return c

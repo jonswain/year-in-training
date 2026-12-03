@@ -10,7 +10,7 @@ import shutil
 import subprocess
 import sys
 
-from . import check, choose, config, demo
+from . import check, choose, config, demo, duel
 from .paths import ROOT, UserError, person_dir
 from .pick import BAR
 from .sources import intervals
@@ -20,6 +20,8 @@ VIDEO = ROOT / "video"
 
 def settings(name: str):
     d = person_dir(name)
+    if duel.is_duel(d):
+        raise UserError(f"{name} is a head-to-head, with no data of its own. Use the two people's own names for this.")
     return d, config.load(d / "config.toml")
 
 
@@ -45,10 +47,58 @@ def fetch(a) -> None:
     intervals.fetch(d, cfg["year"])
 
 
+def save(d, data: dict) -> None:
+    (d / "year.json").write_text(json.dumps(data, separators=(",", ":"), allow_nan=False, ensure_ascii=False), encoding="utf-8")
+
+
+def new_duel(a) -> None:
+    for n in (a.name, a.other):
+        settings(n)
+    x, y = a.name, a.other
+    a.name = f"{x}-v-{y}"
+    d = person_dir(a.name, must_exist=False)
+    if not (d / "config.toml").exists():
+        d.mkdir(parents=True, exist_ok=True)
+        (d / "config.toml").write_text(duel.TEMPLATE.format(a=x, b=y, A=x.title(), B=y.title()), encoding="utf-8")
+        print(f"Created {d}")
+    build_duel(d)
+
+
+def build_duel(d) -> None:
+    data, info = duel.build(d, duel.load(d / "config.toml"))
+    save(d, data)
+    x = data["duel"]
+    names = [p["name"] for p in x["people"]]
+    length = sum(data["profile"]["bars"].values()) * BAR
+    print(f"{names[0]} v {names[1]}, 1 January to {info['end']:%d %B}" + (" (the last day both have)" if info["last"][0] != info["last"][1] else ""))
+    print(f"The video: {length // 60} min {length % 60:02d} s\n")
+    wide = max(10, *map(len, names)) + 2
+
+    def line(title: str, values, won, note: str = "") -> None:
+        print(f"  {title:<30}" + "".join(f"{v:>{wide}}" for v in values) + f"   {'draw' if won is None else names[won]}{note}")
+
+    def shown(r: dict) -> list[str]:
+        return [f"{v:,.{r['dp']}f}" for v in r["values"]]
+
+    print(f"  {'':<30}" + "".join(f"{n:>{wide}}" for n in names) + "   point to")
+    line("Total hours", [f"{p['hours']:,}" for p in x["people"]], x["race"]["winner"], f" (lead changed {x['race']['changes']} times)")
+    line("Weeks won", x["weeks"]["tally"], x["weeks"]["winner"])
+    for r in x["rounds"]:
+        line(r["title"], shown(r), r["winner"], " (fewest wins)" if r["wins"] == "least" else "")
+    print(f"  {'Final score':<30}" + "".join(f"{v:>{wide}}" for v in x["score"][-1]))
+    for s in info["colours"]:
+        print(f"  Colours: {s}")
+    print("\nOther rounds you could use")
+    for r in info["spare"]:
+        print(f"  {r['id']:<15}{r['title']:<28}{' v '.join(shown(r))}")
+
+
 def build(a) -> None:
+    if duel.is_duel(person_dir(a.name)):
+        return build_duel(person_dir(a.name))
     d, cfg = settings(a.name)
     data, left_out, notes = choose.build(d, cfg)
-    (d / "year.json").write_text(json.dumps(data, separators=(",", ":"), allow_nan=False, ensure_ascii=False), encoding="utf-8")
+    save(d, data)
     print(f"{data['sessions']} sessions, {data['hours']:.0f} hours, {data['distance']['km']:,.0f} km, {data['range'][0]} to {data['range'][1]}")
     p = data["profile"]
     length = sum(p["bars"].values()) * BAR
@@ -103,6 +153,8 @@ def main() -> None:
     add("fetch", fetch, "download the year from intervals.icu")
     add("check", lambda a: check.report(*settings(a.name)), "show totals and anything that looks odd")
     add("build", build, "work out the numbers and choose the scenes")
+    s = add("duel", new_duel, "set up a head-to-head between two people")
+    s.add_argument("other", help="the second person")
     s = add("stills", lambda a: node(a, "stills", *a.scenes), "draw one picture per scene, to check before rendering")
     s.add_argument("scenes", nargs="*", help="scene names, or all of them")
     s = add("render", lambda a: node(a, *a.scenes), "make the full video, clips, GIFs and stills")

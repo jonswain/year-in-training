@@ -1,6 +1,6 @@
 """The shared session table: one row per session, in local time, with a sport and any corrections applied.
 
-Columns: id, name, type, sport, virtual, start, date, zone, h, elapsed_h, km, up, max_altitude, lat, lon, race, track
+Columns: id, name, type, sport, virtual, start, date, zone, h, elapsed_h, km, up, max_altitude, lat, lon, race, track, words
 """
 
 from __future__ import annotations
@@ -84,7 +84,7 @@ def load(person: Path, cfg: dict) -> pd.DataFrame:
         "id": f"added-{i}", "name": a.get("name", ""), "type": "Added", "sport": a["sport"], "virtual": False, "start": pd.Timestamp(a["start"]),
         "date": pd.Timestamp(a["start"]).normalize(), "zone": cfg["home"]["timezone"], "h": float(a["hours"]), "elapsed_h": float(a["hours"]),
         "km": float(a.get("km", 0)), "up": float(a.get("up", 0)), "max_altitude": float("nan"), "lat": float("nan"), "lon": float("nan"),
-        "race": False, "track": [],
+        "race": False, "track": [], "words": 0,
     } for i, a in enumerate(cfg["add"], 1)]
     if extra:
         m = pd.concat([m, pd.DataFrame(extra)], ignore_index=True)

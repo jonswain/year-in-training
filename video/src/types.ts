@@ -6,7 +6,19 @@ export type Stat = [value: number, decimals: number, unit: string, label: string
 export type Board = { name: string; value: string; detail: string; date: string };
 export type Race = { label: string; place: number | null; time: string | null };
 export type Event = { name: string; from: string; to: string; races: Race[] };
+export type Side = 0 | 1;
+export type Round = { id: string; title: string; values: [number, number]; dp: number; unit: string; wins: "most" | "least"; winner: Side | null; quip: string; labels: [string, string]; picture: "bars" | "capsize" | "words"; foot: string };
+/** Head-to-head, from yearvideo/duel.py. `score` is the running score, starting at 0-0: after hours, weeks, then each round. */
+export type Duel = {
+  people: { name: string; color: string; sessions: number; hours: number }[];
+  race: { diff: number[]; changes: number; by: number; winner: Side | null };
+  weeks: { won: (Side | null)[]; tally: [number, number]; winner: Side | null };
+  rounds: Round[];
+  score: [number, number][];
+  total: { hours: number; sessions: number; km: number; everests: number };
+};
 export type YearData = {
+  duel?: Duel;
   profile: {
     title: string;
     captions: Record<string, { eyebrow?: string; headline?: string[]; sub?: string; foot?: string }>;

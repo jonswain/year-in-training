@@ -40,6 +40,18 @@ The video is `people/sam/video/full.mp4`: 1080x1920 and silent, with cuts on a 1
 
 To try it with no data: `uv run year-video demo test`, then `uv run year-video render test full`.
 
+## Head-to-head
+
+Once two people are set up for the same year, they can have a contest: about a minute, with a running score, and what they did together at the end.
+
+```
+uv run year-video duel sam alex               # makes people/sam-v-alex/ and lists the rounds and the score
+uv run year-video stills sam-v-alex
+uv run year-video render sam-v-alex full
+```
+
+With Claude, say **"make a head-to-head of Sam and Alex"** and tell it how you know each other. It can add silly rounds of its own, such as who capsized more or who wrote more words on Strava. Without it, add them in `people/sam-v-alex/config.toml`. Make sure you're both happy with it before either of you posts it.
+
 ## Privacy
 
 - Your data, settings and videos stay in `people/`, which git ignores. The only service the tool contacts with your details is intervals.icu, if you use it. The first run also downloads the software it needs.

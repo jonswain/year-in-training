@@ -1,6 +1,6 @@
 ---
 name: year-video
-description: Make someone's animated year-in-training video from a Strava export or intervals.icu, plus any race results, links, photos or notes they have. Use when they ask for a year video, year in review, training recap or wrapped, or want to change one made here.
+description: Make someone's animated year-in-training video from a Strava export or intervals.icu, plus any race results, links, photos or notes they have. Use when they ask for a year video, year in review, training recap or wrapped, want a head-to-head between two people, or want to change one made here.
 ---
 
 # Make a year-in-training video
@@ -153,3 +153,30 @@ Then show them the stills and ask what to change. To redraw some: `uv run year-v
 Once they're happy: `uv run year-video render <name> full` (a few minutes; run it in the background). Without `full` it also makes a clip and a GIF of every scene.
 
 Give them the path to `people/<name>/video/full.mp4`. It is 1080x1920 and silent. Scenes change on a 120 bpm beat, so they can add a 120 bpm track in Instagram or any editor.
+
+## Head-to-head
+
+A contest between two people, about a minute long. Each needs their own folder first: do sections 1 to 3 for both, with the same year. Corrections go in their own settings. Check that the other person knows and is happy for you to use their data.
+
+`uv run year-video duel <a> <b>` makes `people/<a>-v-<b>/` and prints the rounds, both values and the score. After changing its `config.toml`, use `build`, `stills` and `render` with that name as usual. Both people are cut to the last day they both have.
+
+Total hours and weeks won always come first. The tool then picks the closest serious contests, without looking at who wins, and mixes in funny ones. It can count two funny ones itself: sessions in office hours, and words in captions. **The best rounds are the ones you make for this pair.** Ask how they know each other and what they tease each other about, then look through both sets of titles and descriptions. Add two or three with `[[round]]`, and give the others a better closing line with `quip` and `labels`:
+
+```toml
+[[round]]
+id = "cafe"
+title = "Rides that were really about cake"
+values = [14, 3]
+labels = ["“cake first, hills later”", "“no stops today”"]
+quip = "One of them is a cyclist."
+foot = "Session titles that mention cake"
+```
+
+- Count every number, or get it from one of them, and put a comment above it saying where it came from. Never make one up so that a joke works.
+- Check that a count is fair to both. Someone whose captions are on Strava but whose data comes from intervals.icu may look as if they never wrote a word.
+- Tease both of them about equally. Nothing about bodies, weight, illness, injuries or time off. Age, jobs and family are fine if they bring it up themselves.
+- Quote titles and descriptions exactly, leave out other people's names, and ask before using a private note.
+- Don't compare race placings. Different events aren't a fair contest.
+- Put the funniest or most one-sided round last, and six rounds at most after hours and weeks. Set the order with `rounds`. Which rounds you pick affects who wins, so say so, and don't pick them to fix the result.
+
+Show the rounds, jokes, score and stills before rendering, and suggest they show the other person too. Both should be happy with it before it's shared.

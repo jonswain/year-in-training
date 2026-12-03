@@ -22,7 +22,7 @@ from typing import Any
 import pandas as pd
 
 from ..paths import ROOT, UserError
-from ..sports import is_virtual
+from ..sports import caption_words, is_virtual
 from .strava import thin
 
 API_ROOT = "https://intervals.icu/api/v1"
@@ -119,7 +119,7 @@ def load(person: Path) -> pd.DataFrame:
             "h": (a.get("moving_time") or a.get("elapsed_time") or 0) / 3600, "elapsed_h": (a.get("elapsed_time") or 0) / 3600,
             "km": (a.get("distance") or 0) / 1000, "up": a.get("total_elevation_gain") or 0,
             "max_altitude": a["max_altitude"] if a.get("max_altitude") is not None else float("nan"),
-            "race": bool(a.get("race")), "track": track,
+            "race": bool(a.get("race")), "track": track, "words": caption_words(a.get("description")),
             "lat": track[0][0] if track else float("nan"), "lon": track[0][1] if track else float("nan"),
             "outdoors": has_track(a) and not a.get("trainer"),
         })

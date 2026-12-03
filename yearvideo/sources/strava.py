@@ -17,6 +17,7 @@ import fitdecode
 import pandas as pd
 
 from ..paths import UserError
+from ..sports import caption_words
 
 SEMI = 180 / 2**31  # FIT positions are in semicircles
 TRACK_POINTS = 400
@@ -129,6 +130,7 @@ def load(folder: Path, year: int, cache: Path) -> pd.DataFrame:
         "up": num("Elevation Gain").fillna(0), "max_altitude": high,
         "race": num("Competition").fillna(0) > 0,
     })
+    m["words"] = a["Activity Description"].map(caption_words) if "Activity Description" in a.columns else 0
     m["track"] = tracks
     m["lat"] = [t[0][0] if t else float("nan") for t in tracks]
     m["lon"] = [t[0][1] if t else float("nan") for t in tracks]

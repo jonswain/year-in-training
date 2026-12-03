@@ -64,6 +64,15 @@ def known(activity_type: str) -> bool:
     return norm(activity_type) in _FAMILY
 
 
+def caption_words(text) -> int:
+    """Words in a session's description. Strava writes a tagged person as [strava://athletes/id/n] and then their name, n letters long; those don't count."""
+    if not isinstance(text, str):
+        return 0
+    while tag := re.search(r"\[strava://[^\]]*/(\d+)\]", text):
+        text = text[: tag.start()] + " " + text[tag.end() + int(tag[1]):]
+    return sum(any(ch.isalnum() for ch in w) for w in text.split())
+
+
 def is_virtual(activity_type: str) -> bool:
     """Zwift and the like: real effort, but the place and altitude are made up."""
     return norm(activity_type).startswith("virtual")

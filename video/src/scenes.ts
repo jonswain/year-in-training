@@ -8,6 +8,12 @@ import { BestTimes, Longest } from "./scenes/Boards";
 import { BigDay } from "./scenes/BigDay";
 import { BigWeek } from "./scenes/BigWeek";
 import { AthleteType } from "./scenes/AthleteType";
+import { DuelFinale } from "./scenes/duel/DuelFinale";
+import { DuelRace } from "./scenes/duel/DuelRace";
+import { duelRound } from "./scenes/duel/DuelRound";
+import { DuelTitle } from "./scenes/duel/DuelTitle";
+import { DuelWeeks } from "./scenes/duel/DuelWeeks";
+import { duel } from "./scenes/duel/parts";
 import { Distance } from "./scenes/Distance";
 import { FavouriteSport } from "./scenes/FavouriteSport";
 import { FavouriteTime } from "./scenes/FavouriteTime";
@@ -50,6 +56,16 @@ const ALL: Record<string, Scene> = {
   longest: { component: Longest, enter: { color: HUE.green, kind: "right" } },
   finale: { component: Finale, enter: { color: HUE.blue, kind: "circle" } },
 };
+
+/** Head-to-head scenes. Each sweeps in with one person's colour, in turn. */
+const [left, right] = duel.people.map((p) => p.color);
+Object.assign(ALL, {
+  "duel-title": { component: DuelTitle, enter: { color: left, kind: "circle" } },
+  "duel-hours": { component: DuelRace, enter: { color: left, kind: "right" } },
+  "duel-weeks": { component: DuelWeeks, enter: { color: right, kind: "left" } },
+  "duel-finale": { component: DuelFinale, enter: { color: HUE.gold, kind: "circle" } },
+} satisfies Record<string, Scene>);
+duel.rounds.forEach((r, i) => { ALL[`round-${r.id}`] = { component: duelRound(i), enter: i % 2 ? { color: right, kind: "left" } : { color: left, kind: "right" } }; });
 
 /** Extra scenes from people/<name>/scenes/: a default export, and optionally `bars` (its length, read by yearvideo/choose.py) and `enter`. */
 const own = require.context("own-scenes", false, /\.tsx$/);
