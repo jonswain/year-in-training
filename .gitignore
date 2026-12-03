@@ -1,0 +1,18 @@
+# Everyone's data, settings and videos stay on their own computer
+people/
+.env
+.env.*
+!.env.example
+*.fit
+*.fit.gz
+*.gpx
+*.tcx
+
+node_modules/
+.venv/
+__pycache__/
+.pytest_cache/
+*.egg-info/
+dist/
+.DS_Store
+.claude/settings.local.json

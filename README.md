@@ -1,0 +1,51 @@
+# Year in training
+
+Turn a year of training into an animated vertical video, for any sport. It reads a Strava export or intervals.icu, and everything is made on your own computer.
+
+![Scenes from a made-up athlete's video](docs/scenes.jpg)
+
+*This athlete is made up.*
+
+## Make yours with Claude
+
+You need [Claude Code](https://claude.com/claude-code), [uv](https://docs.astral.sh/uv/) and [Node.js](https://nodejs.org) 18 or newer. Claude can help install the last two.
+
+1. Get your data. The Strava email can take a few hours, so start here.
+   - **Strava:** on the website, Settings > My Account > Download or Delete Your Account > Get Started > **Request Your Archive**. This doesn't delete anything; ignore the delete button below it. Unzip the file when it arrives.
+   - **intervals.icu:** use this if your watch syncs to it directly. Activities that reached it from Strava can't be downloaded. Your API key is under Settings > Developer Settings.
+2. Download this repo (`git clone https://github.com/jonswain/year-in-training.git`, or Code > Download ZIP), open Claude Code in its folder, and say **"make my year video"**.
+
+Claude asks about races, best times and anything odd in the data, shows you a picture of each scene, then renders the video. Other coding agents can follow `AGENTS.md`.
+
+## Make yours without Claude
+
+```
+uv run year-video new sam --source strava     # or --source intervals
+```
+
+Put `activities.csv` and the `activities` folder in `people/sam/strava/`. For intervals.icu, copy `.env.example` to `people/sam/.env`, fill it in, and run `uv run year-video fetch sam`. Set your home city in `people/sam/config.toml`, then:
+
+```
+uv run year-video check sam      # totals, and anything that looks wrong
+uv run year-video build sam      # work out the numbers and choose the scenes
+uv run year-video stills sam     # one picture per scene
+uv run year-video render sam full
+```
+
+The video is `people/sam/video/full.mp4`: 1080x1920 and silent, with cuts on a 120 bpm beat so you can add music. Leave out `full` to get a clip and a GIF of every scene too. `config.toml` is where you add races, best times, trips and corrections, or drop scenes.
+
+To try it with no data: `uv run year-video demo test`, then `uv run year-video render test full`.
+
+## Privacy
+
+- Your data, settings and videos stay in `people/`, which git ignores. The only service the tool contacts with your details is intervals.icu, if you use it. The first run also downloads the software it needs.
+- **If you use Claude, Claude reads your activity names, dates and stats.** The commands above don't involve it.
+- From a Strava export, only `activities.csv` and `activities/` are read, not your messages or contacts.
+- Maps of runs and rides are off unless you turn them on, because they can show where you live. The first and last 500 m are cut off.
+- Session titles can appear on screen. Check the stills before you post.
+
+## Licence
+
+The code here is [MIT](LICENSE). The video is drawn with [Remotion](https://www.remotion.dev), which has [its own licence](https://www.remotion.dev/license): free for individuals and small teams, paid for larger companies.
+
+Not connected to Strava, Garmin or intervals.icu.
