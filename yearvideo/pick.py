@@ -47,7 +47,7 @@ def scores(d: dict, m: pd.DataFrame) -> dict[str, tuple[float, str]]:
         "vertical": (0.1 + 0.8 * ramp(math.sqrt(d["vert"]["everests"]), 0.4, 2.6), f"{d['vert']['everests']:.1f} Everests"),
         "highest": (0.9 * ramp(peak - usual, 300, 2500), f"{peak:,.0f} m, {max(0, peak - usual):,.0f} m above a normal session"),
         "months": (0.3 + 0.3 * ramp(swing, 1.1, 2.2), f"biggest month {swing:.1f} times the average"),
-        "progress": (0.35 + 0.55 * ramp(d["progress"]["gain"], 0.03, 0.12) if d["progress"] else 0, d["progress"]["note"] if d["progress"] else ""),
+        "progress": (min(0.95, 0.35 + 0.55 * ramp(d["progress"]["gain"], 0.03, 0.12) + 0.1 * (len(d["progress"]["charts"]) - 1)) if d["progress"] else 0, d["progress"]["note"] if d["progress"] else ""),
         "biggest-week": (0.2 + 0.5 * ramp(week, 1.3, 3), f"{week:.1f} times a normal week"),
         "biggest-day": (0.1 + 0.75 * ramp(day["h"], 1.5, 8), f"{day['h']:.1f} hours in a day"),
         "home-turf": (0.4 + 0.45 * ramp(turf["sessions"], 8, 60) if turf else 0, f"{turf['sessions']} sessions on one stretch" if turf else ""),

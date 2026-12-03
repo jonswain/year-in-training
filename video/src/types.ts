@@ -37,7 +37,10 @@ export type YearData = {
   places: { name: string; iso: string; at: [number, number]; first: string; h: number; n: number }[];
   homeTurf: { w: number; h: number; d: string; sessions: number; km: number; on: string; eyebrow: string; sub: string; foot: string } | null;
   switch: { date: string; from: string[]; to: string[]; fromName: string; toName: string; lines: [string, string]; stats: [number, string, string][]; notes: { date: string; text: string; side?: "above" | "below" }[] } | null;
-  progress: { sport: string; big: string; rest: string; sub: string; foot: string; points: { d: string; v: number }[]; months: { m: number; v: number; t: string }[] } | null;
+  progress: {
+    big: string; rest: string; sub: string; foot: string;
+    charts: { sport: string; name: string; change: string; values: string; points: { d: string; v: number }[]; months: { m: number; v: number; t: string }[] }[];
+  } | null;
   bests: Board[];
   longest: Board[];
 };

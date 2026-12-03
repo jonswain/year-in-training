@@ -102,7 +102,7 @@ city = ""                        # where the distance line starts, e.g. "London"
 # sports = {{ run = "#c8102e" }}   # or choose by sport
 
 # [progress]                     # getting faster. Automatic if there is a clear improvement in running, cycling, swimming or erging
-# sport = "run"                  # or ride, swim, erg, water, hike
+# sport = "run"                  # or ride, swim, erg, water, hike, or a list: ["run", "swim"]
 # match = "parkrun"              # only sessions with this in the title, to compare like with like
 
 # [switch]                       # the story of changing sport
@@ -214,8 +214,11 @@ def load(path: Path) -> dict:
         c["home_turf"]["sport"] = sports(c["home_turf"]["sport"], "[home_turf]")[0]
     c["colours"] = colours.read(c.get("colours", {}))
     c.setdefault("watermark", True)
-    if "progress" in c and (c["progress"].get("sport") not in KINDS or set(c["progress"]) - {"sport", "match"}):
-        raise UserError(f"config.toml: [progress] needs a sport ({', '.join(KINDS)}), and can have match")
+    if "progress" in c:
+        want = c["progress"].get("sport")
+        want = want if isinstance(want, list) else [want]
+        if not want or len(set(map(str, want))) < len(want) or len(want) > 4 or any(s not in KINDS for s in want) or set(c["progress"]) - {"sport", "match"}:
+            raise UserError(f"config.toml: [progress] needs a sport, or a list of up to four ({', '.join(KINDS)}), and can have match")
     s = c.setdefault("scenes", {})
     if set(s) - {"seconds", "keep", "skip", "order"} or not isinstance(s.get("seconds", 1), int):
         raise UserError("config.toml: [scenes] can set seconds (a whole number), keep, skip and order")

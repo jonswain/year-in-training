@@ -208,7 +208,7 @@ def progress_of(folder, rows, toml=""):
 
 def test_getting_faster(tmp_path):
     p = progress_of(tmp_path / "faster", runs([10 + 2 * i / 59 for i in range(60)]))
-    assert p["sport"] == "run" and p["months"][0]["t"] == "5:57" and p["big"].endswith("seconds") and p["rest"] == "faster per km."
+    assert [c["sport"] for c in p["charts"]] == ["run"] and p["charts"][0]["months"][0]["t"] == "5:57" and p["big"].endswith("seconds") and p["rest"] == "faster per km."
     assert progress_of(tmp_path / "same", runs([10 + (i % 3) for i in range(60)])) is None
     assert progress_of(tmp_path / "slower", runs([12 - 2 * i / 59 for i in range(60)])) is None
     # tide and wind decide speed on the water, so that has to be asked for
@@ -231,3 +231,18 @@ def test_bad_colours_are_explained(tmp_path):
     for bad, why in (('main = "red"', "should be a colour"), ('background = "#ffffff"', "too light"), ('shirt = "#123456"', "can set")):
         with pytest.raises(UserError, match=why):
             person(tmp_path, [], f"[colours]\n{bad}\n")
+
+
+def test_every_sport_that_got_faster_is_shown(tmp_path):
+    def year(*kinds):  # (type, speed at the start, gain)
+        return [[f"{k}{r[0]}", *r[1:]] for k, v, gain in kinds for r in runs([v * (1 + gain * i / 59) for i in range(60)], kind=k)]
+
+    run, ride, swim = ("Run", 10, 0.2), ("Ride", 25, 0.1), ("Swim", 2.5, 0.15)
+    tri = progress_of(tmp_path / "three", year(run, ride, swim))
+    assert tri["rest"] == "at all three." and len(tri["charts"]) == 3
+    assert progress_of(tmp_path / "two", year(run, ride, ("Swim", 2.5, 0)))["rest"] == "out of three."
+    assert progress_of(tmp_path / "both", year(run, ride))["rest"] == "at both."
+    assert progress_of(tmp_path / "one", year(run, ("Ride", 25, 0)))["rest"] == "faster per km."
+    assert len(progress_of(tmp_path / "list", year(run, ride, swim), '[progress]\nsport = ["run", "swim"]\n')["charts"]) == 2
+    with pytest.raises(UserError, match="needs a sport"):
+        progress_of(tmp_path / "bad", year(run), '[progress]\nsport = ["run", "chess"]\n')

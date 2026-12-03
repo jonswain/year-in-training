@@ -116,7 +116,7 @@ Limits:
 
 **Colours.** Ask if they'd like club, team or favourite colours instead of the usual blue. `[colours]` takes `main`, `second` and a dark `background`, and works out every other shade. Get the exact colours from a logo or kit photo they give you, or their club's website, and tell them what you used. `build` says if a colour was lightened to be readable or if two sports look alike; fix the second with `sports`.
 
-**Getting faster.** `progress` appears by itself if running, cycling, swimming or erging pace clearly improved over the year. It compares average pace in the first two months with the last two. Pace also changes with heat, hills, shorter sessions and easy days, so read the note `build` prints, and ask if it feels true to them. `match` narrows it to comparable sessions, such as "parkrun" or "5k". Speed on the water is mostly tide, stream and wind, so only use it if they ask. Never turn a slower year into a scene.
+**Getting faster.** `progress` appears by itself if running, cycling, swimming or erging pace clearly improved over the year. Every sport that improved gets a chart, so a triathlete might see "Faster at all three". It compares average pace in the first two months with the last two. Pace also changes with heat, hills, shorter sessions and easy days, so read the note `build` prints, and ask if it feels true to them. `sport` picks one or a list. `match` narrows it to comparable sessions, such as "parkrun" or "5k". Speed on the water is mostly tide, stream and wind, so only use it if they ask. Never turn a slower year into a scene.
 
 **The link** at the bottom of every scene tells friends where to make their own. Set `watermark = false` if they don't want it.
 
