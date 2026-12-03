@@ -4,7 +4,7 @@ import json
 import pandas as pd
 import pytest
 
-from yearvideo import check, choose, colours, config, demo, geo, pick, sessions, stats
+from yearvideo import athlete, check, choose, colours, config, demo, geo, pick, sessions, stats
 from yearvideo.paths import UserError
 from yearvideo.sources import intervals, strava
 from yearvideo.sports import family_of
@@ -246,3 +246,38 @@ def test_every_sport_that_got_faster_is_shown(tmp_path):
     assert len(progress_of(tmp_path / "list", year(run, ride, swim), '[progress]\nsport = ["run", "swim"]\n')["charts"]) == 2
     with pytest.raises(UserError, match="needs a sport"):
         progress_of(tmp_path / "bad", year(run), '[progress]\nsport = ["run", "chess"]\n')
+
+
+@pytest.mark.parametrize("day, at, zone, rise, set_", [  # published times
+    ("2025-06-21", (51.51, -0.13), "Europe/London", 4 + 43 / 60, 21 + 22 / 60),
+    ("2025-12-21", (51.51, -0.13), "Europe/London", 8 + 4 / 60, 15 + 53 / 60),
+    ("2025-12-21", (-36.85, 174.76), "Pacific/Auckland", 5 + 58 / 60, 20 + 39 / 60),
+])
+def test_sunrise(day, at, zone, rise, set_):
+    got = athlete.sun(dt.date.fromisoformat(day), *at, zone)
+    assert abs(got[0] - rise) < 0.1 and abs(got[1] - set_) < 0.1
+
+
+def test_sun_in_the_arctic():
+    assert athlete.sun(dt.date(2025, 6, 21), 69.65, 18.96, "Europe/Oslo") == (0, 24)
+    rise, set_ = athlete.sun(dt.date(2025, 12, 21), 69.65, 18.96, "Europe/Oslo")
+    assert rise == set_
+
+
+@pytest.mark.parametrize("clock, freq, kind", [("6:15:00 AM", "3D", "early"), ("9:00:00 AM", "3D", "morning"), ("12:30:00 PM", "B", "lunch"), ("3:00:00 PM", "3D", "afternoon"), ("6:00:00 PM", "B", "after-work"), ("9:30:00 PM", "3D", "night")])
+def test_athlete_types(tmp_path, clock, freq, kind):
+    rows = [row(i, f"{d:%b %d, %Y}, {clock}") for i, d in enumerate(pd.date_range("2025-01-06", "2025-03-20", freq=freq))]
+    data = choose.build(*person(tmp_path, rows), dt.date(2025, 3, 25))[0]
+    a = data["athlete"]
+    assert a["kind"] == kind and len(a["on"]) == len(data["dots"]) and len(a["sun"]) == data["days"]
+
+
+def test_weekend_warrior_and_all_hours(tmp_path):
+    def kind(name, whens):
+        (tmp_path / name).mkdir()
+        return choose.build(*person(tmp_path / name, [row(i, f"{w:%b %d, %Y, %I:%M:%S %p}") for i, w in enumerate(whens)]))[0]["athlete"]
+
+    days = pd.date_range("2025-01-01", "2025-12-30", freq="D")
+    assert kind("weekend", [d + pd.Timedelta(hours=8 + i % 12) for i, d in enumerate(days) if d.day_of_week >= 5])["kind"] == "weekend"
+    assert kind("all", [d + pd.Timedelta(hours=[6, 8, 9, 10, 12, 14, 15, 16, 18, 19][i % 10]) for i, d in enumerate(days[::2])])["kind"] == "any"
+    assert kind("few", days[:10]) is None

@@ -8,12 +8,13 @@ import pandas as pd
 
 from .sports import FAMILIES
 
-ORDER = ["title", "year", "time", "distance", "places", "sport", "streak", "favourite-time", "vertical", "highest", "months", "progress", "biggest-week",
+ORDER = ["title", "year", "time", "distance", "places", "sport", "streak", "athlete-type", "favourite-time", "vertical", "highest", "months", "progress", "biggest-week",
          "biggest-day", "home-turf", "races", "switch", "best", "longest", "finale"]
 BAR = 2  # seconds; every scene is a whole number of bars
-BARS = {"title": 3, "year": 4, "time": 3, "distance": 4, "places": 4, "sport": 4, "streak": 3, "favourite-time": 3, "vertical": 4, "highest": 3, "months": 4, "progress": 4,
+BARS = {"title": 3, "year": 4, "time": 3, "distance": 4, "places": 4, "sport": 4, "streak": 3, "athlete-type": 3, "favourite-time": 3, "vertical": 4, "highest": 3, "months": 4, "progress": 4,
         "biggest-week": 3, "biggest-day": 3, "home-turf": 3, "races": 4, "switch": 4, "best": 4, "longest": 4, "finale": 4}
 SECONDS = 120
+SAME = {"athlete-type": "favourite-time", "favourite-time": "athlete-type"}  # both say when someone trains, so one is enough
 ALWAYS = {"title": "opening", "year": "the year at a glance", "finale": "closing summary", "races": "you gave these", "switch": "you gave this", "best": "you gave these"}
 
 
@@ -44,6 +45,7 @@ def scores(d: dict, m: pd.DataFrame) -> dict[str, tuple[float, str]]:
         "sport": (0.25 + 0.45 * ramp(len(big), 1, 5), f"{len(big)} sport{'s' if len(big) != 1 else ''} over 5% of the time"),
         "streak": (0.15 + 0.6 * ramp(weeks / of, 0.3, 1), f"{weeks} of {of} weeks in a row"),
         "favourite-time": (0.25 + 0.45 * ramp(fav, 0.08, 0.25), f"{fav * 100:.0f}% of hours on {d['favourite']['dow']} {d['favourite']['part']}s"),
+        "athlete-type": (0.4 + 0.45 * ramp(d["athlete"]["strength"], 0.8, 2) if d["athlete"] else 0, d["athlete"]["note"] if d["athlete"] else ""),
         "vertical": (0.1 + 0.8 * ramp(math.sqrt(d["vert"]["everests"]), 0.4, 2.6), f"{d['vert']['everests']:.1f} Everests"),
         "highest": (0.9 * ramp(peak - usual, 300, 2500), f"{peak:,.0f} m, {max(0, peak - usual):,.0f} m above a normal session"),
         "months": (0.3 + 0.3 * ramp(swing, 1.1, 2.2), f"biggest month {swing:.1f} times the average"),
@@ -61,7 +63,7 @@ def choose(possible: list[str], score: dict[str, tuple[float, str]], bars: dict[
     room = seconds // BAR - sum(bars[s] for s in fixed)
     picked = set(fixed)
     for s in sorted((s for s in possible if s not in picked), key=lambda s: -score[s][0]):
-        if score[s][0] >= 0.25 and bars[s] <= room:
+        if score[s][0] >= 0.25 and bars[s] <= room and SAME.get(s) not in picked:
             picked.add(s)
             room -= bars[s]
     return [s for s in possible if s in picked]

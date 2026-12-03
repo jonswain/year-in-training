@@ -9,6 +9,7 @@ from pathlib import Path
 import pandas as pd
 
 from . import colours, geo, pick, sessions, stats
+from .athlete import athlete
 from .paths import UserError
 from .pick import ORDER
 from .progress import progress
@@ -210,6 +211,7 @@ def build(person: Path, cfg: dict, today: dt.date | None = None) -> tuple[dict, 
     core = stats.core(m, start, end, [c["id"] for c in cats], race_days, cfg["places"])
     split, places, long_ = sport_split(m), countries(m, cfg), longest(m)
     turf, sw, faster = home_turf(m, cfg), switch(m, cfg), progress(m, cfg)
+    kind = athlete(m, start, end, cfg["home"])
     palette, says = colours.scheme(cfg["colours"], cats)
     km, vert, peaks = core["distance"]["km"], core["vert"], core["peaks"]
 
@@ -231,6 +233,7 @@ def build(person: Path, cfg: dict, today: dt.date | None = None) -> tuple[dict, 
         "places": None if len(places) > 1 else "all in one country (or no GPS and no [[trips]])",
         "sport": None if len(split) > 1 else "only one sport",
         "streak": None if core["streak"]["weeks"] >= 3 else "no run of three weeks or more",
+        "athlete-type": None if kind else "fewer than 20 sessions",
         "vertical": None if vert["m"] >= 1000 else f"only {vert['m']:.0f} m of climbing",
         "highest": None if peaks and peaks[0]["m"] >= 500 else "nothing above 500 m",
         "months": None if len(core["months"]) >= 3 else "fewer than three months",
@@ -255,7 +258,7 @@ def build(person: Path, cfg: dict, today: dt.date | None = None) -> tuple[dict, 
         found = re.search(r"export const bars\s*=\s*(\d+)", (person / "scenes" / f"{s}.tsx").read_text(encoding="utf-8"))
         bars[s] = int(found[1]) if found else 3
     bests = [{"name": b["name"], "value": str(b["value"]), "detail": b.get("detail", ""), "date": b["date"]} for b in cfg["bests"]]
-    score = pick.scores({**core, "sports": split, "places": places, "homeTurf": turf, "progress": faster}, m)
+    score = pick.scores({**core, "sports": split, "places": places, "homeTurf": turf, "progress": faster, "athlete": kind}, m)
     notes = {s: pick.ALWAYS.get(s) or (score[s][1] if s in score else "made for you") for s in everything}
     possible = [s for s in everything if s not in left_out and s not in want.get("skip", [])]
     if want.get("order"):  # agreed with the person, so nothing is trimmed
@@ -277,7 +280,7 @@ def build(person: Path, cfg: dict, today: dt.date | None = None) -> tuple[dict, 
             "route": {"from": {"name": home["city"], "at": [home["at"][1], home["at"][0]]}, "via": {"name": via[0], "at": list(reversed(geo.cities()[via[0]]))} if via else None},
             "finale": finale(core, events, places, long_),
         },
-        **core, "sports": split, "events": events, "places": places, "homeTurf": turf, "switch": sw, "progress": faster,
+        **core, "sports": split, "events": events, "places": places, "homeTurf": turf, "switch": sw, "progress": faster, "athlete": kind,
         "bests": bests, "longest": long_,
     }
     check_totals(data, m)

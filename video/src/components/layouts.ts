@@ -188,3 +188,10 @@ export const punchLayout: Layout = (() => {
   });
   return out;
 })();
+
+/** Day of the year across, time of day down. */
+const early = Math.min(4, h0), late = Math.max(22, h1 + 1);
+export const CLOCK = { left: M + 92, top: 745, bottom: 1450, hours: [0, 3, 6, 9, 12, 15, 18, 21, 24].filter((h) => h >= early && h <= late) };
+export const clockX = (day: number) => CLOCK.left + 8 + (day / Math.max(1, data.days - 1)) * (W - M - CLOCK.left - 16);
+export const clockY = (h: number) => CLOCK.top + ((Math.min(late, Math.max(early, h)) - early) / (late - early)) * (CLOCK.bottom - CLOCK.top);
+export const clockLayout: Layout = data.dots.map((d) => ({ x: clockX(daysBetween(first, d.d)), y: clockY(d.hr), s: N > 600 ? 13 : 17, r: 0.5, o: 1 }));

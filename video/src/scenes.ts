@@ -7,6 +7,7 @@ import { follows, HUE, profile } from "./theme";
 import { BestTimes, Longest } from "./scenes/Boards";
 import { BigDay } from "./scenes/BigDay";
 import { BigWeek } from "./scenes/BigWeek";
+import { AthleteType } from "./scenes/AthleteType";
 import { Distance } from "./scenes/Distance";
 import { FavouriteSport } from "./scenes/FavouriteSport";
 import { FavouriteTime } from "./scenes/FavouriteTime";
@@ -35,6 +36,7 @@ const ALL: Record<string, Scene> = {
   sport: { component: FavouriteSport, enter: { color: HUE.gold, kind: "left" } },
   streak: { component: Streak, enter: { color: HUE.blue, kind: "up" }, after: "sport" },
   "favourite-time": { component: FavouriteTime, enter: { color: HUE.magenta, kind: "left" }, after: "streak" },
+  "athlete-type": { component: AthleteType, enter: { color: HUE.gold, kind: "up" }, after: "streak" },
   vertical: { component: Vertical, enter: { color: HUE.blue, kind: "up" } },
   highest: { component: HighestPoint, enter: { color: HUE.green, kind: "up" } },
   months: { component: Months, enter: { color: HUE.orange, kind: "right" } },

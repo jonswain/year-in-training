@@ -9,7 +9,7 @@ const { weeks, start, flags, days } = data.streak;
 const trained = flags.filter(Boolean).length;
 export const Streak: React.FC = () => {
   const f = useCurrentFrame();
-  const go = follows("streak", "favourite-time");
+  const go = follows("streak", "favourite-time") || follows("streak", "athlete-type");
   const leave = useExit(go);
   const upto = interpolateCount(f, 50, 100, flags.length);
   return (

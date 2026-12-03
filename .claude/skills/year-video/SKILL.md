@@ -116,6 +116,8 @@ Limits:
 
 **Colours.** Ask if they'd like club, team or favourite colours instead of the usual blue. `[colours]` takes `main`, `second` and a dark `background`, and works out every other shade. Get the exact colours from a logo or kit photo they give you, or their club's website, and tell them what you used. `build` says if a colour was lightened to be readable or if two sports look alike; fix the second with `sports`.
 
+**What kind of athlete?** `athlete-type` decides from start times: early bird, morning person, lunchtime athlete, afternoon athlete, after-work athlete, night owl, weekend warrior, or all-hours athlete if nothing stands out. Each session is a dot against sunrise and sunset wherever they were. If you can name their type better ("The dawn patrol"), change the words with `[captions.athlete-type]`. It says much the same as `favourite-time`, so use one of them.
+
 **Getting faster.** `progress` appears by itself if running, cycling, swimming or erging pace clearly improved over the year. Every sport that improved gets a chart, so a triathlete might see "Faster at all three". It compares average pace in the first two months with the last two. Pace also changes with heat, hills, shorter sessions and easy days, so read the note `build` prints, and ask if it feels true to them. `sport` picks one or a list. `match` narrows it to comparable sessions, such as "parkrun" or "5k". Speed on the water is mostly tide, stream and wind, so only use it if they ask. Never turn a slower year into a scene.
 
 **The link** at the bottom of every scene tells friends where to make their own. Set `watermark = false` if they don't want it.
@@ -129,7 +131,7 @@ Treat that as a first draft. You know their story and it doesn't:
 - **Would they show a friend this scene?** The highest point is great for a mountaineer and dull for someone who runs on a track. Five countries beats a monthly bar chart.
 - **Does each scene say something new?** Drop one that repeats another, such as a longest hike that was also the biggest day, or months when the switch scene already shows the year changing.
 - **Does it build?** Open with the big totals, put related scenes together (distance then countries, a switch to the water then the home river), vary the look, and finish on the races or the best joke before the finale.
-- `title` then `year`, and `sport` then `streak` then `favourite-time`, flow into each other when they are next to each other.
+- `title` then `year`, and `sport` then `streak` then `athlete-type` or `favourite-time`, flow into each other when they are next to each other.
 
 Show them your order in one short table: scene, what it will say, seconds, and the total. Say what you left out and why, and what you would swap if they want something back. **Get their yes before rendering**, then save it as `order` in `[scenes]`. If they want it longer or shorter, that's their call.
 
