@@ -93,7 +93,7 @@ def test_config_mistakes_are_explained(tmp_path, toml, message):
 def test_strava_changes_stop_the_build(tmp_path):
     d, cfg = person(tmp_path, [row(1, "Mar 1, 2025, 9:00:00 AM")])
     f = d / "strava" / "activities.csv"
-    f.write_text(f.read_text().replace("Activity Date", "Date de l'activité"))
+    f.write_text(f.read_text(encoding="utf-8").replace("Activity Date", "Date de l'activité"), encoding="utf-8")
     with pytest.raises(UserError, match="no column called Activity Date"):
         sessions.load(d, cfg)
 
