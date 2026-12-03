@@ -6,39 +6,74 @@ const N = data.dots.length;
 export const TITLE: [string, number][] = [[YEAR.slice(0, 2), 910], [YEAR.slice(2), 1510]];
 /** With few sessions the dots alone can't spell the year, so the digits are drawn faintly behind them. */
 export const sparse = N < 200;
+export const DIGIT_WEIGHT = 700;
 
-/** Fill text with one dot per session, in date order from top to bottom. */
+/**
+ * Fill text with one dot per session, in date order from top to bottom.
+ * Dots push each other apart but must stay wholly inside the digits, so they settle along the edges and keep the gaps open.
+ */
 const glyphs = (lines: [string, number][], size: number): Layout => {
   const cv = document.createElement("canvas");
   cv.width = W;
   cv.height = H;
   const g = cv.getContext("2d", { willReadFrequently: true })!;
-  g.font = `800 ${size}px ${DISPLAY}`;
+  g.font = `${DIGIT_WEIGHT} ${size}px ${DISPLAY}`;
   g.textAlign = "center";
   for (const [t, y] of lines) g.fillText(t, W / 2, y);
   const px = g.getImageData(0, 0, W, H).data;
-  const inside = (x: number, y: number) => px[(Math.round(y) * W + Math.round(x)) * 4 + 3] > 128;
-  // rows are spaced to land exactly on the top and bottom of the digits, so no curve ends in a stray dot or two
-  const cap = g.measureText("2").actualBoundingBoxAscent;
+
+  // distance from each pixel to the nearest edge of its digit (0 outside), by a two-pass sweep
+  const depth = new Float32Array(W * H);
+  let area = 0;
+  for (let i = 0; i < W * H; i++) if (px[i * 4 + 3] > 128) { depth[i] = 1e6; area++; }
+  const D = Math.SQRT2;
+  for (let y = 1; y < H - 1; y++) for (let x = 1; x < W - 1; x++) {
+    const i = y * W + x;
+    if (depth[i]) depth[i] = Math.min(depth[i], depth[i - 1] + 1, depth[i - W] + 1, depth[i - W - 1] + D, depth[i - W + 1] + D);
+  }
+  for (let y = H - 2; y > 0; y--) for (let x = W - 2; x > 0; x--) {
+    const i = y * W + x;
+    if (depth[i]) depth[i] = Math.min(depth[i], depth[i + 1] + 1, depth[i + W] + 1, depth[i + W + 1] + D, depth[i + W - 1] + D);
+  }
+
+  const pitch = Math.sqrt((2 * area) / (Math.sqrt(3) * N)); // spacing if the dots tiled the digits perfectly
+  const s = Math.min(pitch * 0.84, 40), edge = s / 2;
+  const ok = (x: number, y: number) => depth[Math.round(y) * W + Math.round(x)] >= edge;
+  // start from the widest even grid with enough places, skipping a few at regular intervals to leave one per session
   const grid = (p: number) => {
     const out: [number, number][] = [];
-    const rows = Math.max(2, Math.round((cap - p * 0.9) / (p * 0.87)) + 1);
-    for (const [, base] of lines)
-      for (let row = 0; row < rows; row++) {
-        const y = base - cap + p * 0.45 + (row * (cap - p * 0.9)) / (rows - 1);
-        for (let x = (row % 2) * (p / 2) + 10; x < W - 1; x += p) if (inside(x, y)) out.push([x, y]);
-      }
+    for (let row = 0; row * p * 0.866 < H - 2; row++)
+      for (let x = (row % 2) * (p / 2) + 1; x < W - 1; x += p) if (ok(x, row * p * 0.866 + 1)) out.push([x, row * p * 0.866 + 1]);
     return out;
   };
-  // tightest grid that needs no more dots than there are sessions; leftovers double up
-  let pitch = 10;
-  while (grid(pitch).length > N) pitch *= 1.01;
-  const pts = grid(pitch);
-  const s = Math.min(pitch * 0.84, 40);
-  return data.dots.map((_, i) => {
-    const [x, y] = pts[Math.floor((i / N) * pts.length)];
-    return { x, y, s, r: 0.5, o: 1 };
-  });
+  let p = pitch * 1.1, places = grid(p);
+  while (places.length < N) places = grid((p *= 0.995));
+  const pts = data.dots.map((_, i) => places[Math.floor(((i + 0.5) * places.length) / N)]);
+  const reach = pitch * 1.4;
+  for (let step = 0; step < 400; step++) {
+    const cells = new Map<number, number[]>();
+    const key = (x: number, y: number) => Math.floor(y / reach) * 1000 + Math.floor(x / reach);
+    pts.forEach(([x, y], i) => { const k = key(x, y); cells.get(k)?.push(i) ?? cells.set(k, [i]); });
+    const gain = 0.35 * (1 - step / 440);
+    const push = pts.map(([x, y], i) => {
+      let dx = 0, dy = 0;
+      for (const oy of [-1000, 0, 1000]) for (const ox of [-1, 0, 1]) for (const j of cells.get(key(x, y) + oy + ox) ?? []) {
+        if (j === i) continue;
+        const ex = x - pts[j][0], ey = y - pts[j][1], d = Math.hypot(ex, ey) || 0.01;
+        if (d < reach) { dx += (ex / d) * (reach - d); dy += (ey / d) * (reach - d); }
+      }
+      return [dx * gain, dy * gain];
+    });
+    push.forEach(([dx, dy], i) => {
+      const [x, y] = pts[i];
+      // at an edge, slide along it
+      for (const [nx, ny] of [[x + dx, y + dy], [x + dx / 2, y + dy / 2], [x + dx, y], [x, y + dy], [x + dx / 4, y], [x, y + dy / 4]]) if (ok(nx, ny)) { pts[i] = [nx, ny]; break; }
+    });
+  }
+  // shrink a little if any pair ended up closer than that
+  const near = pts.map(([x, y], i) => Math.min(...pts.map(([u, v], j) => (i === j ? Infinity : Math.hypot(x - u, y - v))))).sort((a, b) => a - b);
+  const dot = Math.min(s, Math.max(s * 0.85, near[Math.floor(N * 0.02)] * 0.96));
+  return pts.sort((a, b) => a[1] - b[1]).map(([x, y]) => ({ x, y, s: dot, r: 0.5, o: 1 }));
 };
 // built on first use, because the fonts have to be loaded
 const once = (make: () => Layout) => { let c: Layout | null = null; return () => (c ??= make()); };

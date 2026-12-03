@@ -1,6 +1,6 @@
 import React from "react";
 import { AbsoluteFill, useCurrentFrame } from "remotion";
-import { sparse, TITLE, titleLayout } from "../components/layouts";
+import { DIGIT_WEIGHT, sparse, TITLE, titleLayout } from "../components/layouts";
 import { useSceneLength } from "../components/sceneLength";
 import { scattered, SessionDots } from "../components/SessionDots";
 import { BODY, BOTTOM, C, data, DISPLAY, fmt, follows, H, profile, prog, TOP, W } from "../theme";
@@ -15,7 +15,7 @@ export const Title: React.FC = () => {
     <AbsoluteFill style={{ background: C.bg }}>
       {sparse ? (
         <svg width={W} height={H} style={{ position: "absolute", inset: 0 }} opacity={prog(f, 0, 30) * rest}>
-          {TITLE.map(([t, y]) => <text key={y} x={W / 2} y={y} textAnchor="middle" fontFamily={DISPLAY} fontWeight={800} fontSize={800} fill={C.empty}>{t}</text>)}
+          {TITLE.map(([t, y]) => <text key={y} x={W / 2} y={y} textAnchor="middle" fontFamily={DISPLAY} fontWeight={DIGIT_WEIGHT} fontSize={800} fill={C.empty}>{t}</text>)}
         </svg>
       ) : null}
       <SessionDots from={scattered} to={titleLayout()} at={0} dur={42} stagger={22} swirl={0.35} breathe={3 * rest} />

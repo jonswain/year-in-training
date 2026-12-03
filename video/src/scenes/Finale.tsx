@@ -1,6 +1,6 @@
 import React from "react";
 import { AbsoluteFill, useCurrentFrame } from "remotion";
-import { finaleLayout, sparse } from "../components/layouts";
+import { DIGIT_WEIGHT, finaleLayout, sparse } from "../components/layouts";
 import { CountUp } from "../components/SceneFrame";
 import { scattered, SessionDots } from "../components/SessionDots";
 import { BODY, BOTTOM, C, CW, DISPLAY, fitSize, H, M, profile, prog, rangeLabel, TOP, W, YEAR } from "../theme";
@@ -13,7 +13,7 @@ export const Finale: React.FC = () => {
     <AbsoluteFill style={{ background: C.bg, color: C.ink }}>
       {sparse ? (
         <svg width={W} height={H} style={{ position: "absolute", inset: 0 }} opacity={prog(f, 0, 30)}>
-          <text x={W / 2} y={616} textAnchor="middle" fontFamily={DISPLAY} fontWeight={800} fontSize={430} fill={C.empty}>{YEAR}</text>
+          <text x={W / 2} y={616} textAnchor="middle" fontFamily={DISPLAY} fontWeight={DIGIT_WEIGHT} fontSize={430} fill={C.empty}>{YEAR}</text>
         </svg>
       ) : null}
       <SessionDots from={scattered} to={finaleLayout()} at={0} dur={44} stagger={22} swirl={0.35} breathe={2} />
