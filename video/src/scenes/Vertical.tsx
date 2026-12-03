@@ -1,7 +1,7 @@
 import React from "react";
 import { useCurrentFrame } from "remotion";
 import { Em, SceneFrame } from "../components/SceneFrame";
-import { BODY, C, CW, data, DISPLAY, easeInOut, fmt, H, M, prog, W } from "../theme";
+import { BODY, C, CW, data, DISPLAY, easeInOut, fmt, H, M, prog, W, tone, shade } from "../theme";
 
 const { m: total, everests, everestM } = data.vert;
 const n = Math.ceil(everests);
@@ -24,7 +24,7 @@ export const Vertical: React.FC = () => {
       foot={short < 600 ? `${fmt(short)} m short of ${n} full Everest${n === 1 ? "" : "s"}` : `One Everest is ${fmt(everestM)} m`}>
       <svg width={W} height={H} style={{ position: "absolute", inset: 0 }}>
         <defs>
-          <linearGradient id="rock" x1="0" y1="1" x2="0" y2="0"><stop offset="0" stopColor="#1c5fae" /><stop offset=".7" stopColor="#6aa9f0" /><stop offset="1" stopColor="#f4f9ff" /></linearGradient>
+          <linearGradient id="rock" x1="0" y1="1" x2="0" y2="0"><stop offset="0" stopColor={shade("#1c5fae")} /><stop offset=".7" stopColor={shade("#6aa9f0")} /><stop offset="1" stopColor="#f4f9ff" /></linearGradient>
           <clipPath id="mtn"><path d={shape} /></clipPath>
         </defs>
         {Array.from({ length: n }, (_, i) => {
@@ -35,10 +35,10 @@ export const Vertical: React.FC = () => {
           const half = Math.max(0.07, 0.53 * (1 - part)) * mw;
           return (
             <g key={i} transform={`translate(${M + (i % cols) * (mw + gapX)} ${base - Math.floor(i / cols) * (mh + gap) + (1 - inn) * 80})`} opacity={inn}>
-              <path d={shape} fill={C.panel} stroke="#2a4358" strokeWidth={3} strokeLinejoin="round" />
+              <path d={shape} fill={C.panel} stroke={tone("#2a4358")} strokeWidth={3} strokeLinejoin="round" />
               <g clipPath="url(#mtn)">
                 <rect x={0} y={-mh} width={mw} height={mh} fill="url(#rock)" clipPath={`inset(${(1 - part) * 100}% 0 0 0)`} />
-                <path d={`M${mw * 0.49} ${-mh}L${mw * 0.56} ${-mh * 0.62}L${mw * 0.52} ${-mh * 0.4}L${mw * 0.62} 0H${mw}V${-mh}Z`} fill="#04101c" opacity={0.22} />
+                <path d={`M${mw * 0.49} ${-mh}L${mw * 0.56} ${-mh * 0.62}L${mw * 0.52} ${-mh * 0.4}L${mw * 0.62} 0H${mw}V${-mh}Z`} fill={tone("#04101c")} opacity={0.22} />
               </g>
               {active ? <line x1={Math.max(0, 0.5 * mw - half)} x2={Math.min(mw, 0.5 * mw + half)} y1={y} y2={y} stroke="#fff" strokeWidth={4} strokeDasharray="3 11" strokeLinecap="round" /> : null}
               {small ? <text x={mw / 2} y={-mh * 0.16} textAnchor="middle" fontFamily={DISPLAY} fontWeight={700} fontSize={Math.min(64, mh * 0.3)} fill="#fff" opacity={part > 0 ? 1 : 0.25}>{active ? `${fmt(part * 100)}%` : i + 1}</text> : <>

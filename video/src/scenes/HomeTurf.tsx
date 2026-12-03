@@ -1,7 +1,7 @@
 import React from "react";
 import { useCurrentFrame } from "remotion";
 import { Em, SceneFrame } from "../components/SceneFrame";
-import { C, data, easeInOut, fitSize, fmt, H, interpolateCount, prog, W } from "../theme";
+import { C, data, easeInOut, fitSize, fmt, H, interpolateCount, prog, W, shade } from "../theme";
 
 // the scene only runs when there is a home stretch, but the file loads for everyone
 const v = data.homeTurf ?? { w: 1, h: 1, d: "M0 0", sessions: 1, km: 0, on: "", eyebrow: "", sub: "", foot: "" };
@@ -32,8 +32,8 @@ export const HomeTurf: React.FC = () => {
               const dash = { pathLength: 1, strokeDasharray: `${p} 2` };
               return (
                 <g key={i}>
-                  <path d={d} {...dash} stroke="#3987e5" strokeWidth={10 / s} strokeOpacity={0.05 + 0.1 * fresh} />
-                  <path d={d} {...dash} stroke={fresh > 0.5 ? "#e6f2ff" : "#8cc0f7"} strokeWidth={(2 + 1.5 * fresh) / s} strokeOpacity={0.28 + 0.6 * fresh} />
+                  <path d={d} {...dash} stroke={shade("#3987e5")} strokeWidth={10 / s} strokeOpacity={0.05 + 0.1 * fresh} />
+                  <path d={d} {...dash} stroke={fresh > 0.5 ? shade("#e6f2ff") : shade("#8cc0f7")} strokeWidth={(2 + 1.5 * fresh) / s} strokeOpacity={0.28 + 0.6 * fresh} />
                 </g>
               );
             })}

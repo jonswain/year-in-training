@@ -3,19 +3,22 @@
 from __future__ import annotations
 
 import datetime as dt
+import re
 from pathlib import Path
 
 import pandas as pd
 
-from . import geo, sessions, stats
+from . import colours, geo, pick, sessions, stats
 from .paths import UserError
+from .pick import ORDER
+from .progress import progress
 from .sports import FAMILIES, HUES
 from .stats import day_str
 from .tracks import svg, trim
 
 REST = "rest"
-ORDER = ["title", "year", "time", "distance", "places", "sport", "streak", "favourite-time", "vertical", "highest", "months", "biggest-week",
-         "biggest-day", "home-turf", "races", "switch", "best", "longest", "finale"]
+WATERMARK = "Make your own: github.com/jonswain/year-in-training"
+
 
 
 def n0(x: float) -> str:
@@ -164,7 +167,12 @@ def switch(m: pd.DataFrame, cfg: dict) -> dict | None:
         return None
     after, new, old = m["date"] >= s["date"], m["sport"].isin(s["to"]), m["sport"].isin(s["from"])
     a, b = FAMILIES[s["from"][0]], FAMILIES[s["to"][0]]
-    return {"date": s["date"], "from": s["from"], "to": s["to"], "fromName": "Rowing" if "water" in s["from"] else a.big, "toName": b.big,
+    if {*s["from"], *s["to"]} <= {"water", "erg"}:
+        names = [a.label, b.label]
+    else:
+        names = ["Rowing" if set(x) == {"water", "erg"} else f.big for x, f in ((s["from"], a), (s["to"], b))]
+    names = s.get("names") or names
+    return {"date": s["date"], "from": s["from"], "to": s["to"], "fromName": names[0], "toName": names[1], "notes": s["notes"],
             "lines": s.get("lines") or [f"From {a.big.lower()}", f"to {b.big.lower()}."],
             "stats": [[int((after & new).sum()), "", b.many], [float(m.loc[after & new, "km"].sum()), "km", b.did], [int((after & old).sum()), "", a.many if (after & old).sum() != 1 else a.one]]}
 
@@ -192,8 +200,8 @@ def finale(core: dict, events: list[dict], places: list[dict], longest_: list[di
     return good[: len(good) // 2 * 2]
 
 
-def build(person: Path, cfg: dict, today: dt.date | None = None) -> tuple[dict, dict[str, str]]:
-    """The data file, and the reason for each scene left out."""
+def build(person: Path, cfg: dict, today: dt.date | None = None) -> tuple[dict, dict[str, str], dict[str, str]]:
+    """The data file, the reason for each scene left out, and what is notable about each scene (and, under "colours", any warnings)."""
     m = sessions.load(person, cfg)
     start, end = stats.date_range(m, cfg, today)
     cats, group = colour_groups(m)
@@ -201,7 +209,8 @@ def build(person: Path, cfg: dict, today: dt.date | None = None) -> tuple[dict, 
     events, race_days = race_list(cfg, m)
     core = stats.core(m, start, end, [c["id"] for c in cats], race_days, cfg["places"])
     split, places, long_ = sport_split(m), countries(m, cfg), longest(m)
-    turf, sw = home_turf(m, cfg), switch(m, cfg)
+    turf, sw, faster = home_turf(m, cfg), switch(m, cfg), progress(m, cfg)
+    palette, says = colours.scheme(cfg["colours"], cats)
     km, vert, peaks = core["distance"]["km"], core["vert"], core["peaks"]
 
     home = cfg["home"]
@@ -227,34 +236,52 @@ def build(person: Path, cfg: dict, today: dt.date | None = None) -> tuple[dict, 
         "months": None if len(core["months"]) >= 3 else "fewer than three months",
         "home-turf": None if turf else "needs eight GPS sessions from one place; only automatic for rowing (see [home_turf])",
         "races": None if races else "no [[events]] in config.toml",
+        "progress": None if faster else "no clear improvement in pace or speed, or too few sessions to tell",
         "switch": None if sw else "no [switch] in config.toml",
         "best": None if cfg["bests"] else "no [[bests]] in config.toml",
         "longest": None if long_ else "no sport with distances",
     }
     left_out = {s: r for s, r in why.items() if r}
     want = cfg.get("scenes", {})
-    unknown = [s for s in [*want.get("skip", []), *want.get("order", [])] if s not in ORDER]
+    own = sorted(p.stem for p in (person / "scenes").glob("*.tsx"))  # extra scenes made for this person
+    if clash := set(own) & set(ORDER):
+        raise UserError(f"scenes/{min(clash)}.tsx has the name of a built-in scene. Rename it, and skip the built-in one if it replaces it")
+    everything = [*ORDER[:-1], *own, ORDER[-1]]
+    unknown = [s for s in [*want.get("skip", []), *want.get("order", []), *want.get("keep", []), *cfg["captions"]] if s not in everything]
     if unknown:
-        raise UserError(f"config.toml: unknown scene {', '.join(unknown)}. Choose from {', '.join(ORDER)}")
-    order = [s for s in want.get("order", ORDER) if s not in left_out and s not in want.get("skip", [])]
-    left_out |= {s: "skipped in config.toml" for s in ORDER if s not in order and s not in left_out}
+        raise UserError(f"config.toml: unknown scene {', '.join(unknown)}. Choose from {', '.join(everything)}")
+    bars = dict(pick.BARS)
+    for s in own:
+        found = re.search(r"export const bars\s*=\s*(\d+)", (person / "scenes" / f"{s}.tsx").read_text(encoding="utf-8"))
+        bars[s] = int(found[1]) if found else 3
+    bests = [{"name": b["name"], "value": str(b["value"]), "detail": b.get("detail", ""), "date": b["date"]} for b in cfg["bests"]]
+    score = pick.scores({**core, "sports": split, "places": places, "homeTurf": turf, "progress": faster}, m)
+    notes = {s: pick.ALWAYS.get(s) or (score[s][1] if s in score else "made for you") for s in everything}
+    possible = [s for s in everything if s not in left_out and s not in want.get("skip", [])]
+    if want.get("order"):  # agreed with the person, so nothing is trimmed
+        order = [s for s in want["order"] if s in possible]
+    else:
+        order = pick.choose(possible, score, bars, want.get("seconds", pick.SECONDS), [*want.get("keep", []), *(["progress"] if cfg.get("progress") else [])])
+    for s in everything:
+        if s not in order and s not in left_out:
+            left_out[s] = ("skipped in config.toml" if s in want.get("skip", []) else "not in your order" if want.get("order") else "didn't make the cut") + f" ({notes[s]})"
     if not order:
         raise UserError("config.toml: no scenes left to show")
 
     data = {
         "profile": {
-            "title": cfg["title"], "cats": cats, "scenes": order, "sectors": sectors(m, cats), "tiles": tiles(m, cats, core, len(race_days)),
+            "title": cfg["title"], "captions": cfg["captions"], "colours": palette, "watermark": WATERMARK if cfg["watermark"] else "", "cats": cats, "scenes": order, "bars": {s: bars[s] for s in order}, "sectors": sectors(m, cats), "tiles": tiles(m, cats, core, len(race_days)),
             "yearFoot": " · ".join(foot), "distanceSub": f"{home['city']} to {via[0]}, and a bit more." if via and via[1] > 0.93 * km else done,
             "distanceFoot": " · ".join(f"{FAMILIES[s].label} {km_text(by_km[s])}" for s in by_km.index[:3]) + " km",
             "sportSub": nth,
             "route": {"from": {"name": home["city"], "at": [home["at"][1], home["at"][0]]}, "via": {"name": via[0], "at": list(reversed(geo.cities()[via[0]]))} if via else None},
             "finale": finale(core, events, places, long_),
         },
-        **core, "sports": split, "events": events, "places": places, "homeTurf": turf, "switch": sw,
-        "bests": [{"name": b["name"], "value": str(b["value"]), "detail": b.get("detail", ""), "date": b["date"]} for b in cfg["bests"]], "longest": long_,
+        **core, "sports": split, "events": events, "places": places, "homeTurf": turf, "switch": sw, "progress": faster,
+        "bests": bests, "longest": long_,
     }
     check_totals(data, m)
-    return data, left_out
+    return data, left_out, {**notes, "colours": says}
 
 
 def check_totals(data: dict, m: pd.DataFrame) -> None:

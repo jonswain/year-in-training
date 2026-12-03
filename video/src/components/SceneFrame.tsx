@@ -1,7 +1,7 @@
-import React from "react";
+import React, { useContext } from "react";
 import { AbsoluteFill, useCurrentFrame } from "remotion";
-import { BODY, BOTTOM, C, Cat, CATS, COL, CW, data, DISPLAY, fmt, LABEL, M, prog, rangeLabel, TOP } from "../theme";
-import { useSceneLength } from "./sceneLength";
+import { BODY, BOTTOM, C, Cat, CATS, COL, CW, data, DISPLAY, fitSize, fmt, LABEL, M, profile, prog, rangeLabel, TOP } from "../theme";
+import { SceneKey, useSceneLength } from "./sceneLength";
 
 /** Text that rises out of a mask. */
 export const Rise: React.FC<{ at: number; children: React.ReactNode; dur?: number }> = ({ at, children, dur = 22 }) => {
@@ -38,6 +38,10 @@ export const Legend: React.FC<{ at: number; y: number; cats?: Cat[] }> = ({ at, 
   </div>
 );
 
+/** "*Peak* week" with the starred part coloured. */
+const starred = (s: string) => s.split("*").map((t, i) => (i % 2 ? <Em key={i}>{t}</Em> : t));
+
+/** The frame round every scene. Captions from config.toml replace the ones the scene gives. */
 export const SceneFrame: React.FC<{
   eyebrow: string;
   lines: React.ReactNode[];
@@ -47,7 +51,13 @@ export const SceneFrame: React.FC<{
   at?: number;
   exit?: boolean;
   children?: React.ReactNode;
-}> = ({ eyebrow, lines, sub, foot, size = 144, at = 4, exit = false, children }) => {
+}> = ({ at = 4, exit = false, children, ...own }) => {
+  const key = useContext(SceneKey);
+  const cap = profile.captions[key] ?? {};
+  if (cap.headline && cap.headline.length > own.lines.length) throw new Error(`[captions.${key}] headline has room for ${own.lines.length} line(s)`);
+  const { eyebrow, sub, foot } = { ...own, ...cap };
+  const lines = cap.headline?.map(starred) ?? own.lines;
+  const size = Math.min(own.size ?? 144, ...(cap.headline ?? []).map((l) => fitSize(l.replaceAll("*", "") || " ", own.size ?? 144)));
   const f = useCurrentFrame();
   const leave = useExit(exit);
   return (

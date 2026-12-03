@@ -18,12 +18,6 @@ export const CW = W - 2 * M;
 export const TOP = 250; // keep key text clear of the Reels/TikTok interface
 export const BOTTOM = H - 340;
 
-export const C = {
-  bg: "#0a1520", panel: "#0e1c28", empty: "#15283a", line: "#1d3040",
-  ink: "#eef3f6", ink2: "#a9b9c4", ink3: "#7f93a1", accent: "#6aa9f0",
-};
-/** House colours, for transitions and anything that isn't a sport. */
-export const HUE = { blue: "#3987e5", orange: "#e0652f", green: "#1fae7b", gold: "#d39200", magenta: "#c65bb0" };
 export const DISPLAY = '"Barlow Semi Condensed", sans-serif';
 export const BODY = "Inter, sans-serif";
 export const MON = "Jan Feb Mar Apr May Jun Jul Aug Sep Oct Nov Dec".split(" ");
@@ -31,6 +25,38 @@ export const MON = "Jan Feb Mar Apr May Jun Jul Aug Sep Oct Nov Dec".split(" ");
 // one person's file, chosen by year-data.mjs
 export const data = raw as unknown as YearData;
 export const profile = data.profile;
+
+// Colours. The video was drawn in the usual scheme; with [colours] set, every shade is moved to match (worked out in yearvideo/colours.py).
+const BG = "#0a1520", ACCENT = "#6aa9f0", own = profile.colours;
+type Lab = [number, number, number];
+const lab = (hex: string): Lab => {
+  const [r, g, b] = [1, 3, 5].map((i) => parseInt(hex.slice(i, i + 2), 16) / 255).map((x) => (x <= 0.04045 ? x / 12.92 : ((x + 0.055) / 1.055) ** 2.4));
+  const x = Math.cbrt(0.4122214708 * r + 0.5363325363 * g + 0.0514459929 * b), y = Math.cbrt(0.2119034982 * r + 0.6806995451 * g + 0.1073969566 * b), z = Math.cbrt(0.0883024619 * r + 0.2817188376 * g + 0.6299787005 * b);
+  return [0.2104542553 * x + 0.793617785 * y - 0.0040720468 * z, 1.9779984951 * x - 2.428592205 * y + 0.4505937099 * z, 0.0259040371 * x + 0.7827717662 * y - 0.808675766 * z];
+};
+/** Gives a shade the hue of `to`, as strongly coloured as it was next to `from`. */
+const move = (hex: string, from: string, to: string, light: (L: number) => number) => {
+  const [L, a, b] = lab(hex), [, fa, fb] = lab(from), [, ta, tb] = lab(to), strength = Math.hypot(a, b) / Math.hypot(fa, fb);
+  return `oklab(${Math.min(1, Math.max(0, light(L)))} ${ta * strength} ${tb * strength})`;
+};
+/** A shade of the background: panels, land, sea, quiet text. */
+export const tone = (hex: string) => {
+  if (!own) return hex;
+  const was = lab(BG)[0], now = lab(own.bg)[0];
+  return move(hex, BG, own.bg, (L) => now + ((L - was) * (1 - now)) / (1 - was));
+};
+/** A shade of the main colour: mountains, tracks, glows. */
+export const shade = (hex: string) => (own ? move(hex, ACCENT, own.accent, (L) => L) : hex);
+export const C = {
+  bg: own?.bg ?? BG, panel: tone("#0e1c28"), empty: tone("#15283a"), line: tone("#1d3040"),
+  ink: tone("#eef3f6"), ink2: tone("#a9b9c4"), ink3: tone("#7f93a1"), accent: own?.accent ?? ACCENT,
+};
+const hues = own?.hues ?? ["#3987e5", "#e0652f", "#1fae7b", "#d39200", "#c65bb0"];
+/** For transitions and anything that isn't a sport. */
+export const HUE = { blue: hues[0], orange: hues[1], green: hues[2], gold: hues[3], magenta: hues[4] };
+/** Countries on the globe. */
+export const SPOT = own ? { fill: own.accent, edge: C.ink } : { fill: HUE.gold, edge: "#ffe2a0" };
+
 /** Sport categories, which differ from person to person. */
 export type Cat = string;
 export const CATS: Cat[] = profile.cats.map((c) => c.id);
@@ -49,6 +75,12 @@ export const fitSize = (text: string, max: number, width = CW, weight = 800) => 
   const g = document.createElement("canvas").getContext("2d")!;
   g.font = `${weight} 100px ${DISPLAY}`;
   return Math.min(max, Math.floor((width / g.measureText(text).width) * 100));
+};
+/** Width of semi-bold caption text. */
+export const fitWidth = (text: string, size: number) => {
+  const g = document.createElement("canvas").getContext("2d")!;
+  g.font = `600 ${size}px ${BODY}`;
+  return g.measureText(text).width;
 };
 /** Shorten to about n characters. */
 export const clip = (text: string, n: number) => ([...text].length > n ? [...text].slice(0, n - 1).join("").trimEnd() + "…" : text);

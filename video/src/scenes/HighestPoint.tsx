@@ -1,7 +1,7 @@
 import React from "react";
 import { random, useCurrentFrame } from "remotion";
 import { Em, SceneFrame } from "../components/SceneFrame";
-import { BODY, C, clip, data, easeInOut, fmt, fmtDate, H, M, prog, W } from "../theme";
+import { BODY, C, clip, data, easeInOut, fmt, fmtDate, H, M, prog, W, tone } from "../theme";
 
 const peaks = data.peaks;
 // the scene only runs when there is a peak, but the file loads for everyone
@@ -11,7 +11,7 @@ const mid = 1040, pxm = 0.62;
 // mountain skyline that sinks past the camera as the altimeter climbs
 const range = (seed: string, steps: number, amp: number) =>
   "M0 900L" + Array.from({ length: steps + 1 }, (_, i) => `${(i / steps) * W} ${(i % 2 ? 0 : amp) + random(seed + i) * amp}`).join("L") + `L${W} 900Z`;
-const layers = [{ d: range("far", 9, 110), c: "#12293c", k: 0.16, y: 800 }, { d: range("mid", 7, 150), c: "#0f2232", k: 0.27, y: 900 }, { d: range("near", 5, 190), c: "#0c1b29", k: 0.42, y: 960 }];
+const layers = [{ d: range("far", 9, 110), c: tone("#12293c"), k: 0.16, y: 800 }, { d: range("mid", 7, 150), c: tone("#0f2232"), k: 0.27, y: 900 }, { d: range("near", 5, 190), c: tone("#0c1b29"), k: 0.42, y: 960 }];
 
 export const HighestPoint: React.FC = () => {
   const f = useCurrentFrame();

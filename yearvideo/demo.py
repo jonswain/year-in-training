@@ -29,6 +29,7 @@ class Plan:
     gaps: list[tuple[str, str]] = field(default_factory=list)
     end: str = "2025-12-31"
     extra: str = ""
+    faster: float = 0  # how much speed is gained over the year
 
 
 TRI = '''
@@ -82,7 +83,7 @@ PERSONAS = {
     "triathlete": Plan({"Run": (0.34, 0.8, 11.5, 9, EARLY), "Ride": (0.26, 1.9, 27, 9, (8, 9, 9, 10)), "Swim": (0.24, 0.9, 2.9, 0, EARLY), "Weight Training": (0.2, 0.8, 0, 0, LATE),
                         "Hike": (0.035, 3.2, 4.2, 55, (9, 10))}, extra=TRI),
     "cyclist": Plan({"Ride": (0.8, 2.2, 28, 12, (6, 7, 8, 9)), "Virtual Ride": (0.3, 1.1, 34, 8, LATE), "Weight Training": (0.15, 0.7, 0, 0, LATE)}),
-    "runner": Plan({"Run": (0.62, 0.8, 11, 8, EARLY)}, trip=None, extra='[home_turf]\nsport = "run"\nname = "round the loch"\n'),
+    "runner": Plan({"Run": (0.62, 0.8, 11, 8, EARLY)}, trip=None, extra='[home_turf]\nsport = "run"\nname = "round the loch"\n', faster=0.15),
     "swimgym": Plan({"Weight Training": (0.45, 1.1, 0, 0, LATE), "Swim": (0.3, 0.8, 2.6, 0, EARLY), "Pilates": (0.1, 0.8, 0, 0, LATE)}, gps=False, trip=None),
     "beginner": Plan({"Run": (0.07, 0.5, 9, 6, LATE), "Walk": (0.05, 1.0, 5, 8, (11, 14))}, trip=None),
     "gaps": Plan({"Run": (0.3, 0.7, 10, 8, EARLY), "Rock Climbing": (0.15, 1.8, 0, 0, LATE)}, trip=None, gaps=[("2025-02-10", "2025-03-16"), ("2025-08-04", "2025-08-31")]),
@@ -138,7 +139,7 @@ def write(folder: Path, persona: str) -> None:
             if any(a <= iso <= b for a, b in plan.gaps) or rng.random() > p * season * (1.35 if weekend else 0.9):
                 continue
             h = max(0.25, rng.gauss(hrs, hrs * 0.25) * (1.5 if weekend and speed else 1))
-            km = h * speed * rng.uniform(0.92, 1.06)
+            km = h * speed * rng.uniform(0.92, 1.06) * (1 + plan.faster * day.timetuple().tm_yday / 365)
             up = km * climb * rng.uniform(0.5, 1.5)
             start = dt.datetime.combine(day, dt.time(rng.choice(starts), rng.randrange(60)), ZoneInfo(zone)).astimezone(dt.timezone.utc)
             length = dt.timedelta(hours=h * 1.05 + 0.25)

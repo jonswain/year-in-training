@@ -4,7 +4,7 @@ import { geoDistance, geoGraticule10, geoInterpolate, geoOrthographic, geoPath }
 import { feature } from "topojson-client";
 import land50 from "world-atlas/land-50m.json";
 import { Em, SceneFrame } from "../components/SceneFrame";
-import { BODY, C, data, easeInOut, fmt, H, mix, profile, prog, W } from "../theme";
+import { BODY, C, data, easeInOut, fmt, H, mix, profile, prog, W, tone, shade } from "../theme";
 
 const land = feature(land50 as any, (land50 as any).objects.land) as any;
 const grat = geoGraticule10();
@@ -60,7 +60,7 @@ export const Distance: React.FC = () => {
     >
       <svg width={W} height={H} style={{ position: "absolute", inset: 0 }}>
         <defs>
-          <radialGradient id="sea" cx="42%" cy="35%"><stop offset="0%" stopColor="#16324b" /><stop offset="100%" stopColor="#0c1d2c" /></radialGradient>
+          <radialGradient id="sea" cx="42%" cy="35%"><stop offset="0%" stopColor={tone("#16324b")} /><stop offset="100%" stopColor={tone("#0c1d2c")} /></radialGradient>
           <linearGradient id="fade" x1="0" y1="0" x2="0" y2="1">
             <stop offset="0" stopColor={C.bg} /><stop offset=".28" stopColor={C.bg} stopOpacity=".92" /><stop offset=".4" stopColor={C.bg} stopOpacity="0" />
             <stop offset=".72" stopColor={C.bg} stopOpacity="0" /><stop offset=".8" stopColor={C.bg} stopOpacity=".94" /><stop offset="1" stopColor={C.bg} />
@@ -69,13 +69,13 @@ export const Distance: React.FC = () => {
         </defs>
         <circle cx={W / 2} cy={cy} r={R + 10} fill="none" stroke={C.accent} strokeOpacity={0.18} strokeWidth={20} filter="url(#glow)" />
         <circle cx={W / 2} cy={cy} r={R} fill="url(#sea)" />
-        <path d={path(grat) ?? ""} fill="none" stroke="#7fb2e0" strokeOpacity={0.09} strokeWidth={1.5} />
-        <path d={path(land) ?? ""} fill="#2b4a63" stroke="#4a6e8a" strokeWidth={1.2} />
+        <path d={path(grat) ?? ""} fill="none" stroke={shade("#7fb2e0")} strokeOpacity={0.09} strokeWidth={1.5} />
+        <path d={path(land) ?? ""} fill={tone("#2b4a63")} stroke={tone("#4a6e8a")} strokeWidth={1.2} />
         {laps < 1 ? <path d={path(arc(total, circumference / 2 + total / 2)) ?? ""} fill="none" stroke={C.ink2} strokeWidth={3} strokeDasharray="4 12" strokeLinecap="round" opacity={out} /> : null}
         {laps < 1 ? <path d={path(arc(-circumference / 2 + total / 2, 0)) ?? ""} fill="none" stroke={C.ink2} strokeWidth={3} strokeDasharray="4 12" strokeLinecap="round" opacity={out} /> : null}
         {km > 1 ? <>
           <path d={path(arc(Math.max(0, km - circumference), km)) ?? ""} fill="none" stroke={C.accent} strokeWidth={22} strokeLinecap="round" opacity={0.55} filter="url(#glow)" />
-          <path d={path(arc(Math.max(0, km - circumference), km)) ?? ""} fill="none" stroke="#d6e9ff" strokeWidth={8} strokeLinecap="round" />
+          <path d={path(arc(Math.max(0, km - circumference), km)) ?? ""} fill="none" stroke={shade("#d6e9ff")} strokeWidth={8} strokeLinecap="round" />
         </> : null}
         <rect width={W} height={H} fill="url(#fade)" />
         <g fontFamily={BODY} fontSize={30} fontWeight={600} fill={C.ink} opacity={lab * inView} paintOrder="stroke" stroke={C.bg} strokeWidth={8} strokeLinejoin="round">

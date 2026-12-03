@@ -12,6 +12,7 @@ import sys
 
 from . import check, choose, config, demo
 from .paths import ROOT, UserError, person_dir
+from .pick import BAR
 from .sources import intervals
 
 VIDEO = ROOT / "video"
@@ -26,7 +27,8 @@ def new(a) -> None:
     d = person_dir(a.name, must_exist=False)
     if (d / "config.toml").exists():
         raise UserError(f"{d / 'config.toml'} already exists.")
-    (d / "strava").mkdir(parents=True, exist_ok=True)
+    for folder in ("strava", "extras"):
+        (d / folder).mkdir(parents=True, exist_ok=True)
     (d / "config.toml").write_text(config.template(a.name, a.year, a.source), encoding="utf-8")
     print(f"Created {d}")
     if a.source == "strava":
@@ -45,12 +47,19 @@ def fetch(a) -> None:
 
 def build(a) -> None:
     d, cfg = settings(a.name)
-    data, left_out = choose.build(d, cfg)
+    data, left_out, notes = choose.build(d, cfg)
     (d / "year.json").write_text(json.dumps(data, separators=(",", ":"), allow_nan=False, ensure_ascii=False), encoding="utf-8")
     print(f"{data['sessions']} sessions, {data['hours']:.0f} hours, {data['distance']['km']:,.0f} km, {data['range'][0]} to {data['range'][1]}")
-    print("Scenes: " + ", ".join(data["profile"]["scenes"]))
+    p = data["profile"]
+    length = sum(p["bars"].values()) * BAR
+    print(f"\nThe video: {length // 60} min {length % 60:02d} s, {'in your order' if cfg.get('scenes', {}).get('order') else 'chosen automatically'}")
+    for s in p["scenes"]:
+        print(f"  {s:<15} {p['bars'][s] * BAR:2d} s  {notes[s]}")
+    for s in notes["colours"]:
+        print(f"  Colours: {s}")
+    print("\nLeft out")
     for s, why in left_out.items():
-        print(f"  left out {s}: {why}")
+        print(f"  {s:<15} {why}")
 
 
 def node(a, *args: str) -> None:

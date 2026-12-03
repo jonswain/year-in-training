@@ -4,7 +4,7 @@ import json
 import pandas as pd
 import pytest
 
-from yearvideo import check, choose, config, demo, geo, sessions, stats
+from yearvideo import check, choose, colours, config, demo, geo, pick, sessions, stats
 from yearvideo.paths import UserError
 from yearvideo.sources import intervals, strava
 from yearvideo.sports import family_of
@@ -29,9 +29,10 @@ def row(i, when, kind="Run", hours=1.0, km=10.0, name="Session", high=50):
 def test_every_made_up_athlete_builds(persona, tmp_path):
     folder = tmp_path / persona
     demo.write(folder, persona)
-    data, left_out = choose.build(folder, config.load(folder / "config.toml"))
+    data, left_out, _ = choose.build(folder, config.load(folder / "config.toml"))
     json.dumps(data, allow_nan=False)
     assert set(data["profile"]["scenes"]) | set(left_out) == set(choose.ORDER)
+    assert sum(data["profile"]["bars"].values()) * 2 <= 120
     assert len(data["profile"]["tiles"]) in (4, 6) and len(data["profile"]["finale"]) % 2 == 0
     assert len({c["color"] for c in data["profile"]["cats"]}) == len(data["profile"]["cats"]) <= 5
 
@@ -82,6 +83,7 @@ def test_fixes_and_added_sessions(tmp_path):
 
 @pytest.mark.parametrize("toml, message", [
     ("[[bests]]\nname = 'x'\n", "needs value, date"), ("colour = 1\n", "unknown setting"), ("[[trips]]\nfrom = 2025-01-01\nto = 2025-01-02\ntimezone = 'Mars/Base'\n", "unknown time zone"),
+    ("[captions.title]\nsub = 'x'\n", "except title and finale"), ("[captions.months]\ncolour = 'x'\n", "can set eyebrow"),
     ("[[fix]]\nid = 1\nsport = 'chess'\n", "unknown sport"), ("[[events]]\nname = 'x'\nfrom = 'soon'\nraces = []\n", "should be a date"),
 ])
 def test_config_mistakes_are_explained(tmp_path, toml, message):
@@ -120,6 +122,9 @@ def test_intervals_skips_strava_stubs_and_virtual_places(tmp_path):
 def test_sport_names_from_both_sources():
     assert family_of("Weight Training", False) == family_of("WeightTraining", False) == "gym"
     assert family_of("Rowing", True) == "water" and family_of("Rowing", False) == "erg"
+    assert {family_of(t, False) for t in ("Run", "Trail Run", "Virtual Run", "Treadmill")} == {"run"}
+    assert {family_of(t, False) for t in ("Ride", "VirtualRide", "Gravel Ride", "Indoor Cycling", "E-Bike Ride")} == {"ride"}
+    assert family_of("Indoor Rowing", True) == "erg"
     assert family_of("Underwater Hockey", True) == "other"
 
 
@@ -156,3 +161,73 @@ def test_check_names_the_same_peaks_as_the_video(tmp_path, capsys):
     out = capsys.readouterr().out
     assert len(peaks) > 1 and all(f"{p['date']}  {p['name']}  ({p['m']:,.0f} m)" in out for p in peaks)
     assert "overlap" not in out
+
+
+def test_own_scenes_and_captions(tmp_path):
+    demo.write(tmp_path / "r", "rower")
+    cfg = config.load(tmp_path / "r" / "config.toml")
+    (tmp_path / "r" / "scenes").mkdir()
+    (tmp_path / "r" / "scenes" / "coffee.tsx").write_text("", encoding="utf-8")
+    cfg["scenes"] = {"keep": ["months"]}
+    cfg["captions"] = {"months": {"sub": "Busy."}, "coffee": {"foot": "x"}}
+    p = choose.build(tmp_path / "r", cfg)[0]["profile"]
+    assert p["scenes"][-2:] == ["coffee", "finale"] and p["captions"]["months"]["sub"] == "Busy."
+    cfg["scenes"] = {"order": ["title", "coffee", "year", "finale"]}
+    assert choose.build(tmp_path / "r", cfg)[0]["profile"]["scenes"] == ["title", "coffee", "year", "finale"]
+    cfg["captions"] = {"tea": {"sub": "x"}}
+    with pytest.raises(UserError, match="unknown scene tea"):
+        choose.build(tmp_path / "r", cfg)
+
+
+def test_scenes_are_picked_for_the_person(tmp_path):
+    def scenes(name, rows):
+        (tmp_path / name).mkdir()
+        return choose.build(*person(tmp_path / name, rows))[0]["profile"]["scenes"]
+
+    days = [f"{d:%b %d, %Y}, 9:00:00 AM" for d in pd.date_range("2025-01-06", "2025-12-20", freq="2D")]
+    track = [row(i, d, "Swim" if i % 2 else "Run", high=40) for i, d in enumerate(days)]
+    hills = [row(i, d, "Hike" if i % 5 == 0 else "Run", hours=7 if i % 5 == 0 else 1, high=3000 if i == 50 else 60) for i, d in enumerate(days)]
+    assert "highest" not in scenes("track", track) and "highest" in scenes("hills", hills)
+
+
+def test_agreed_order_is_never_trimmed(tmp_path):
+    demo.write(tmp_path / "t", "triathlete")
+    cfg = config.load(tmp_path / "t" / "config.toml")
+    cfg["scenes"] = {"order": pick.ORDER}
+    assert sum(choose.build(tmp_path / "t", cfg)[0]["profile"]["bars"].values()) * 2 > 120
+
+
+def runs(speeds, **kw):
+    return [row(i, f"{d:%b %d, %Y}, 9:00:00 AM", km=v, **kw) for i, (d, v) in enumerate(zip(pd.date_range("2025-01-06", periods=len(speeds), freq="5D"), speeds))]
+
+
+def progress_of(folder, rows, toml=""):
+    folder.mkdir()
+    return choose.build(*person(folder, rows, toml))[0]["progress"]
+
+
+def test_getting_faster(tmp_path):
+    p = progress_of(tmp_path / "faster", runs([10 + 2 * i / 59 for i in range(60)]))
+    assert p["sport"] == "run" and p["months"][0]["t"] == "5:57" and p["big"].endswith("seconds") and p["rest"] == "faster per km."
+    assert progress_of(tmp_path / "same", runs([10 + (i % 3) for i in range(60)])) is None
+    assert progress_of(tmp_path / "slower", runs([12 - 2 * i / 59 for i in range(60)])) is None
+    # tide and wind decide speed on the water, so that has to be asked for
+    rowing = runs([10 + 2 * i / 59 for i in range(60)], kind="Rowing")
+    assert progress_of(tmp_path / "water", rowing) is None
+    assert progress_of(tmp_path / "asked", rowing, '[progress]\nsport = "water"\n')["rest"] == "faster per 500 m."
+
+
+@pytest.mark.parametrize("want", [{"main": "#00205b", "second": "#ffffff"}, {"main": "#c8102e", "second": "#000000"}, {"main": "#c8102e", "second": "#d4182f"}, {"main": "#ffd100", "background": "#1b0f2e"}])
+def test_club_colours_can_be_read_and_told_apart(want):
+    cats = [{"id": i, "label": i, "color": c} for i, c in zip(["run", "ride", "swim", "gym", "rest"], ["#3987e5", "#e0652f", "#1fae7b", "#d39200", "#c65bb0"])]
+    got, says = colours.scheme(want, cats)
+    assert colours.contrast(got["accent"], got["bg"]) >= 4.5 and colours.contrast("#eef3f6", got["bg"]) >= 10
+    assert all(colours.contrast(c["color"], got["bg"]) >= 2.95 for c in cats)
+    clash = want.get("second") == "#d4182f"
+    assert any("hard to tell apart" in s for s in says) == clash
+
+
+def test_bad_colours_are_explained(tmp_path):
+    for bad, why in (('main = "red"', "should be a colour"), ('background = "#ffffff"', "too light"), ('shirt = "#123456"', "can set")):
+        with pytest.raises(UserError, match=why):
+            person(tmp_path, [], f"[colours]\n{bad}\n")

@@ -35,11 +35,11 @@ FAMILIES = {
 }
 
 TYPES = {
-    "run": "run trailrun virtualrun treadmill",
-    "ride": "ride virtualride mountainbikeride gravelride ebikeride emountainbikeride trackride cyclocross handcycle velomobile",
+    "run": "run trailrun virtualrun treadmill treadmillrun treadmillrunning indoorrun indoorrunning trackrun running",
+    "ride": "ride virtualride mountainbikeride gravelride ebikeride emountainbikeride trackride cyclocross handcycle velomobile indoorride indoorcycling indoorbike stationarybike spinning spin cycling",
     "water": "rowing",
-    "erg": "virtualrow",
-    "swim": "swim openwaterswim",
+    "erg": "virtualrow indoorrow indoorrowing rowerg ergometer",
+    "swim": "swim openwaterswim poolswim lapswimming swimming",
     "gym": "weighttraining workout crossfit highintensityintervaltraining hiit pilates yoga elliptical stairstepper physicaltherapy",
     "hike": "hike walk snowshoe",
     "climb": "rockclimbing rockclimb climbing bouldering",

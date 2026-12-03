@@ -9,8 +9,12 @@ export type Event = { name: string; from: string; to: string; races: Race[] };
 export type YearData = {
   profile: {
     title: string;
+    captions: Record<string, { eyebrow?: string; headline?: string[]; sub?: string; foot?: string }>;
     cats: { id: string; label: string; color: string }[];
+    colours: { bg: string; accent: string; hues: string[] } | null;
+    watermark: string;
     scenes: string[];
+    bars: Record<string, number>; // how long each is; a bar is 2 s
     sectors: { name: string; c: string; s: string[] }[];
     tiles: { c: string | null; k: string; v: number; u: string; dp: number; ring?: boolean }[];
     yearFoot: string; distanceSub: string; distanceFoot: string; sportSub: string;
@@ -32,7 +36,8 @@ export type YearData = {
   events: Event[];
   places: { name: string; iso: string; at: [number, number]; first: string; h: number; n: number }[];
   homeTurf: { w: number; h: number; d: string; sessions: number; km: number; on: string; eyebrow: string; sub: string; foot: string } | null;
-  switch: { date: string; from: string[]; to: string[]; fromName: string; toName: string; lines: [string, string]; stats: [number, string, string][] } | null;
+  switch: { date: string; from: string[]; to: string[]; fromName: string; toName: string; lines: [string, string]; stats: [number, string, string][]; notes: { date: string; text: string; side?: "above" | "below" }[] } | null;
+  progress: { sport: string; big: string; rest: string; sub: string; foot: string; points: { d: string; v: number }[]; months: { m: number; v: number; t: string }[] } | null;
   bests: Board[];
   longest: Board[];
 };

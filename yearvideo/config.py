@@ -6,19 +6,26 @@ import datetime as dt
 import tomllib
 from pathlib import Path
 
+from . import colours
 from .geo import find_city, valid_zone, zone_at
 from .paths import UserError
+from .progress import KINDS
 from .sports import FAMILIES
 
 KEYS = {
     "title", "year", "end", "source", "strava_folder", "home", "trips", "scenes", "events", "bests", "places", "fix", "add", "switch",
-    "home_turf", "sports",
+    "home_turf", "sports", "captions", "story", "colours", "progress", "watermark",
 }
 TEMPLATE = '''# Settings for one person's video. Only [home] is required; delete or ignore the rest.
 title = "My year in training"
 year = {year}
 source = "{source}"                # "strava" or "intervals"
 # strava_folder = '/path/to/export'  # if the export is not in people/{name}/strava/. Keep the single quotes, for Windows paths
+
+# watermark = false              # removes the small link to this project
+
+# How the year went, in your own words. It isn't shown: it gives whoever writes the captions something to work from.
+# story = """Trained for a first marathon in spring, then discovered swimming."""
 
 [home]
 city = ""                        # where the distance line starts, e.g. "London"
@@ -72,15 +79,39 @@ city = ""                        # where the distance line starts, e.g. "London"
 # km = 2.0
 # name = "Final"
 
+# The scenes that stand out most for you are fitted into two minutes. `uv run year-video build {name}` shows the choice.
 # [scenes]
-# skip = ["highest"]             # leave scenes out; `uv run year-video build {name}` lists them
-# order = ["title", "year", "finale"]   # or give the full running order
+# seconds = 120
+# keep = ["highest"]             # always in
+# skip = ["time"]                # never in
+# order = ["title", "year", "finale"]   # or the exact running order, whatever its length
+# Any people/{name}/scenes/<scene>.tsx is an extra scene. With `order`, list it there.
+
+# Your own words on any scene except the title and finale. Give only the parts to change. *Stars* add colour.
+# [captions.months]
+# headline = ["*Peak* week fever"]    # no more lines than the scene already has; replaces a counting number
+# eyebrow = "Month by month"
+# sub = "It got a bit much in May."
+# foot = ""
+
+# Club or favourite colours. The rest of the scheme is worked out from these. Each line is optional.
+# [colours]
+# main = "#c8102e"               # headlines, maps and your biggest sport
+# second = "#f1c232"             # your next biggest sport
+# background = "#101010"         # must be dark
+# sports = {{ run = "#c8102e" }}   # or choose by sport
+
+# [progress]                     # getting faster. Automatic if there is a clear improvement in running, cycling, swimming or erging
+# sport = "run"                  # or ride, swim, erg, water, hike
+# match = "parkrun"              # only sessions with this in the title, to compare like with like
 
 # [switch]                       # the story of changing sport
 # from = ["run"]
 # to = ["ride", "swim"]
 # date = 2026-06-01
 # lines = ["Fewer runs,", "more rides."]
+# names = ["Running", "Cycling"]  # labels on the chart
+# notes = [{{ date = 2026-08-15, text = "one last parkrun" }}]   # up to three, pointing at a week. side = "below" moves one
 
 # [home_turf]                    # a map of every track on one stretch. Automatic for rowing only, because run and
 # sport = "run"                  # ride tracks can show where someone lives. Their first and last 500 m are cut off.
@@ -175,9 +206,24 @@ def load(path: Path) -> dict:
     if "switch" in c:
         s = c["switch"]
         need(s, ["from", "to", "date"], "[switch]")
+        s["notes"] = [{"date": day(n.get("date"), "[switch] note"), "text": str(n.get("text", "")), **({"side": n["side"]} if n.get("side") in ("above", "below") else {})} for n in s.get("notes", [])]
+        if len(s["notes"]) > 3 or any(len(s.get(k, ["", ""])) != 2 for k in ("lines", "names")):
+            raise UserError("config.toml: [switch] takes two lines, two names and up to three notes")
         s["from"], s["to"], s["date"] = sports(s["from"], "[switch] from"), sports(s["to"], "[switch] to"), day(s["date"], "[switch] date")
     if c.get("home_turf", {}).get("sport"):
         c["home_turf"]["sport"] = sports(c["home_turf"]["sport"], "[home_turf]")[0]
+    c["colours"] = colours.read(c.get("colours", {}))
+    c.setdefault("watermark", True)
+    if "progress" in c and (c["progress"].get("sport") not in KINDS or set(c["progress"]) - {"sport", "match"}):
+        raise UserError(f"config.toml: [progress] needs a sport ({', '.join(KINDS)}), and can have match")
+    s = c.setdefault("scenes", {})
+    if set(s) - {"seconds", "keep", "skip", "order"} or not isinstance(s.get("seconds", 1), int):
+        raise UserError("config.toml: [scenes] can set seconds (a whole number), keep, skip and order")
+    for k, v in c.setdefault("captions", {}).items():
+        if k in ("title", "finale") or not isinstance(v, dict) or set(v) - {"eyebrow", "headline", "sub", "foot"}:
+            raise UserError(f"config.toml: [captions.{k}] can set eyebrow, headline, sub and foot, on any scene except title and finale")
+        if "headline" in v:
+            v["headline"] = [v["headline"]] if isinstance(v["headline"], str) else [str(line) for line in v["headline"]]
     if "end" in c:
         c["end"] = day(c["end"], "end")
     return c

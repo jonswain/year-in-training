@@ -4,7 +4,7 @@ import { geoGraticule10, geoInterpolate, geoOrthographic, geoPath } from "d3-geo
 import { feature } from "topojson-client";
 import countries from "world-atlas/countries-50m.json";
 import { Em, SceneFrame } from "../components/SceneFrame";
-import { BODY, C, CW, data, DISPLAY, easeInOut, fmt, fmtDate, H, HUE, M, prog, W } from "../theme";
+import { BODY, C, CW, data, DISPLAY, easeInOut, fmt, fmtDate, H, M, prog, W, tone, shade, SPOT } from "../theme";
 
 const world = (feature(countries as any, (countries as any).objects.countries) as any).features as any[];
 const grat = geoGraticule10();
@@ -36,16 +36,16 @@ export const Places: React.FC = () => {
   return (
     <SceneFrame eyebrow="Where it happened" size={136} lines={[<><Em>{WORDS[Math.max(1, n)] ?? n}</Em> {n > 1 ? "countries." : "country."}</>]} foot={total > stops.length ? "Training hours, top eight countries" : "Training hours in each country"}>
       <svg width={W} height={H} style={{ position: "absolute", inset: 0 }}>
-        <defs><radialGradient id="psea" cx="42%" cy="35%"><stop offset="0%" stopColor="#16324b" /><stop offset="100%" stopColor="#0c1d2c" /></radialGradient></defs>
+        <defs><radialGradient id="psea" cx="42%" cy="35%"><stop offset="0%" stopColor={tone("#16324b")} /><stop offset="100%" stopColor={tone("#0c1d2c")} /></radialGradient></defs>
         <circle cx={cx} cy={cy} r={R} fill="url(#psea)" stroke={C.accent} strokeOpacity={0.3} strokeWidth={3} />
-        <path d={path(grat) ?? ""} fill="none" stroke="#7fb2e0" strokeOpacity={0.09} strokeWidth={1.5} />
-        <path d={path(rest) ?? ""} fill="#2b4a63" stroke="#1b3348" strokeWidth={1} />
+        <path d={path(grat) ?? ""} fill="none" stroke={shade("#7fb2e0")} strokeOpacity={0.09} strokeWidth={1.5} />
+        <path d={path(rest) ?? ""} fill={tone("#2b4a63")} stroke={tone("#1b3348")} strokeWidth={1} />
         {shapes.map((s, i) => {
           const on = prog(f, land(i) - 6, land(i) + 8);
           return (
             <g key={i}>
-              <path d={path(s) ?? ""} fill="#2b4a63" stroke="#1b3348" strokeWidth={1} />
-              <path d={path(s) ?? ""} fill={HUE.gold} stroke="#ffe2a0" strokeWidth={1.5} opacity={on} />
+              <path d={path(s) ?? ""} fill={tone("#2b4a63")} stroke={tone("#1b3348")} strokeWidth={1} />
+              <path d={path(s) ?? ""} fill={SPOT.fill} stroke={SPOT.edge} strokeWidth={1.5} opacity={on} />
             </g>
           );
         })}

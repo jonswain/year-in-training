@@ -1,7 +1,7 @@
 import React from "react";
 import { useCurrentFrame } from "remotion";
 import { Em, SceneFrame } from "../components/SceneFrame";
-import { BODY, C, clip, CW, data, DISPLAY, fitSize, fmtDate, M, MON, prog } from "../theme";
+import { BODY, C, clip, CW, data, DISPLAY, fitSize, fmtDate, M, MON, prog, tone } from "../theme";
 import type { Race } from "../types";
 
 // The most recent events, if there are too many to fit. The headline still counts them all.
@@ -27,7 +27,7 @@ const headline = (count: number): [string, React.ReactNode] =>
 
 const Medal: React.FC<{ r: Race; p: number }> = ({ r, p }) => {
   if (!r.place) return null;
-  const [bg, ink] = MEDAL[r.place] ?? ["#1c3a54", C.ink];
+  const [bg, ink] = MEDAL[r.place] ?? [tone("#1c3a54"), C.ink];
   return <span style={{ minWidth: 92, height: 56, padding: "0 14px", boxSizing: "border-box", borderRadius: 14, background: bg, color: ink, font: `700 40px/56px ${DISPLAY}`, textAlign: "center", transform: `perspective(400px) rotateY(${(1 - p) * 180}deg)` }}>{ord(r.place)}</span>;
 };
 
@@ -73,7 +73,7 @@ export const Races: React.FC = () => {
                 <div style={{ display: "flex", gap: 14 }}>
                   {e.races.map((r, i) => {
                     const at = 20 + k++ * pace, p = prog(f, at, at + 22);
-                    const [bg, ink] = (r.place && MEDAL[r.place]) || ["#1c3a54", C.ink];
+                    const [bg, ink] = (r.place && MEDAL[r.place]) || [tone("#1c3a54"), C.ink];
                     const w = (CW - 14 * (e.races.length - 1)) / e.races.length;
                     return (
                       <span key={i} style={{ flex: "1 1 0", maxWidth: 260, height: step - HEAD - 22, borderRadius: 16, background: bg, color: ink, display: "flex", flexDirection: "column", alignItems: "center", justifyContent: "center", transform: `perspective(500px) rotateY(${(1 - p) * 180}deg)`, opacity: p, overflow: "hidden", whiteSpace: "nowrap" }}>
