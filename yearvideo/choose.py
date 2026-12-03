@@ -211,7 +211,7 @@ def build(person: Path, cfg: dict, today: dt.date | None = None) -> tuple[dict, 
     core = stats.core(m, start, end, [c["id"] for c in cats], race_days, cfg["places"])
     split, places, long_ = sport_split(m), countries(m, cfg), longest(m)
     turf, sw, faster = home_turf(m, cfg), switch(m, cfg), progress(m, cfg)
-    kind = athlete(m, start, end, cfg["home"])
+    kind = athlete(m)
     palette, says = colours.scheme(cfg["colours"], cats)
     km, vert, peaks = core["distance"]["km"], core["vert"], core["peaks"]
 
