@@ -41,7 +41,7 @@ def localise(m: pd.DataFrame, cfg: dict) -> tuple[list[str | None], list[pd.Time
     return out_zone, out_start
 
 
-def apply_fixes(m: pd.DataFrame, fixes: list[dict]) -> pd.DataFrame:
+def apply_fixes(m: pd.DataFrame, fixes: list[dict], strict: bool = True) -> pd.DataFrame:
     drop = pd.Series(False, index=m.index)
     for f in fixes:
         hit = pd.Series(True, index=m.index)
@@ -50,7 +50,7 @@ def apply_fixes(m: pd.DataFrame, fixes: list[dict]) -> pd.DataFrame:
                 hit &= m[key].astype(str) == str(f[key])
         if "date" in f:
             hit &= m["date"] == pd.Timestamp(f["date"])
-        if not hit.any():
+        if not hit.any() and strict:
             raise UserError(f"config.toml: no session matches the fix {({k: v for k, v in f.items() if k in ('id', 'date', 'type', 'name')})}")
         if f.get("drop"):
             drop |= hit
@@ -61,13 +61,32 @@ def apply_fixes(m: pd.DataFrame, fixes: list[dict]) -> pd.DataFrame:
     return m[~drop]
 
 
+def strava_folder(person: Path, cfg: dict) -> Path:
+    return Path(cfg["strava_folder"]).expanduser() if cfg.get("strava_folder") else person / "strava"
+
+
+def earlier(person: Path, cfg: dict) -> pd.DataFrame | None:
+    """Sessions from the years before, in the home time zone, with any [[fix]] that applies. Only a Strava export has them,
+    so with source = "intervals" they come from `strava_folder` if it is set.
+
+    Columns: id, name, type, sport, start, date, h, km, up"""
+    if not cfg["history"] or (cfg["source"] != "strava" and not cfg.get("strava_folder")):
+        return None
+    m = strava.earlier(strava_folder(person, cfg), cfg["year"])
+    m["sport"] = [family_of(t, o) for t, o in zip(m["type"], m["outdoors"])]
+    m["start"] = m["utc"].dt.tz_localize("UTC").dt.tz_convert(cfg["home"]["timezone"]).dt.tz_localize(None)
+    m["date"] = m["start"].dt.normalize()
+    m = apply_fixes(m, cfg["fix"], strict=False)
+    m = m[(m["start"].dt.year < cfg["year"]) & (m["h"] > 0)]
+    return m[["id", "name", "type", "sport", "start", "date", "h", "km", "up"]].reset_index(drop=True)
+
+
 def load(person: Path, cfg: dict) -> pd.DataFrame:
     year = cfg["year"]
     if cfg["source"] == "intervals":
         m = intervals.load(person)
     else:
-        folder = Path(cfg["strava_folder"]).expanduser() if cfg.get("strava_folder") else person / "strava"
-        m = strava.load(folder, year, person / "cache" / "tracks.json")
+        m = strava.load(strava_folder(person, cfg), year, person / "cache" / "tracks.json")
     if m.empty:
         raise UserError(f"No activities in {year}.")
     m["virtual"] = m["type"].map(is_virtual)

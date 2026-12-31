@@ -17,7 +17,7 @@ You need [Claude Code](https://claude.com/claude-code), [uv](https://docs.astral
 
 Tell Claude how your year went in a few sentences and it will build that into the video, with its own captions and even scenes made just for you. It can also use anything else you have: a link to your race results, photos of erg screens, screenshots, a training log or rough notes. Paste them into the chat, or put them in `people/<your name>/extras/`. It shows you what it found before using it.
 
-It can use your club or favourite colours too, and shows how much faster you got if your pace clearly improved. The video is about two minutes long. The tool picks the scenes that stand out most for you, and Claude agrees the running order with you before rendering.
+It can use your club or favourite colours too, and shows how much faster you got if your pace clearly improved. With a Strava export it also looks at the years before: your streak carries over from last year, your totals show what went up on last year, and a lifetime scene shows every year since you joined. The video is about two minutes long. The tool picks the scenes that stand out most for you, and Claude agrees the running order with you before rendering.
 
 Claude asks about races, best times and anything odd in the data, shows you a picture of each scene, then renders the video. Other coding agents can follow `AGENTS.md`.
 

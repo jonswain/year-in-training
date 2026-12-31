@@ -20,6 +20,7 @@ import { FavouriteTime } from "./scenes/FavouriteTime";
 import { Finale } from "./scenes/Finale";
 import { HighestPoint } from "./scenes/HighestPoint";
 import { HomeTurf } from "./scenes/HomeTurf";
+import { Lifetime } from "./scenes/Lifetime";
 import { Months } from "./scenes/Months";
 import { Places } from "./scenes/Places";
 import { Progress } from "./scenes/Progress";
@@ -27,6 +28,7 @@ import { Races } from "./scenes/Races";
 import { Streak } from "./scenes/Streak";
 import { Switch } from "./scenes/Switch";
 import { Title } from "./scenes/Title";
+import { TopSports } from "./scenes/TopSports";
 import { TotalTime } from "./scenes/TotalTime";
 import { Vertical } from "./scenes/Vertical";
 import { YearOverview } from "./scenes/YearOverview";
@@ -40,6 +42,7 @@ const ALL: Record<string, Scene> = {
   distance: { component: Distance, enter: { color: HUE.blue, kind: "circle" } },
   places: { component: Places, enter: { color: HUE.green, kind: "up" } },
   sport: { component: FavouriteSport, enter: { color: HUE.gold, kind: "left" } },
+  "top-sports": { component: TopSports, enter: { color: HUE.orange, kind: "right" } },
   streak: { component: Streak, enter: { color: HUE.blue, kind: "up" }, after: "sport" },
   "favourite-time": { component: FavouriteTime, enter: { color: HUE.magenta, kind: "left" }, after: "streak" },
   "athlete-type": { component: AthleteType, enter: { color: HUE.gold, kind: "up" }, after: "streak" },
@@ -54,6 +57,7 @@ const ALL: Record<string, Scene> = {
   races: { component: Races, enter: { color: HUE.gold, kind: "up" } },
   switch: { component: Switch, enter: { color: HUE.magenta, kind: "right" } },
   longest: { component: Longest, enter: { color: HUE.green, kind: "right" } },
+  lifetime: { component: Lifetime, enter: { color: HUE.gold, kind: "up" } },
   finale: { component: Finale, enter: { color: HUE.blue, kind: "circle" } },
 };
 

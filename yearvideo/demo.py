@@ -30,6 +30,8 @@ class Plan:
     end: str = "2025-12-31"
     extra: str = ""
     faster: float = 0  # how much speed is gained over the year
+    since: int = YEAR  # first year on Strava; earlier years are lighter, with no files
+    growth: float = 1.15  # how much busier each year is than the one before
 
 
 TRI = '''
@@ -81,14 +83,14 @@ lines = ["Off the water,", "onto the bike."]
 EARLY, LATE = (6, 7, 7, 8), (17, 18, 18, 19)
 PERSONAS = {
     "triathlete": Plan({"Run": (0.34, 0.8, 11.5, 9, EARLY), "Ride": (0.26, 1.9, 27, 9, (8, 9, 9, 10)), "Swim": (0.24, 0.9, 2.9, 0, EARLY), "Weight Training": (0.2, 0.8, 0, 0, LATE),
-                        "Hike": (0.035, 3.2, 4.2, 55, (9, 10))}, extra=TRI),
-    "cyclist": Plan({"Ride": (0.8, 2.2, 28, 12, (6, 7, 8, 9)), "Virtual Ride": (0.3, 1.1, 34, 8, LATE), "Weight Training": (0.15, 0.7, 0, 0, LATE)}),
-    "runner": Plan({"Run": (0.62, 0.8, 11, 8, EARLY)}, trip=None, extra='[home_turf]\nsport = "run"\nname = "round the loch"\n', faster=0.15),
+                        "Hike": (0.035, 3.2, 4.2, 55, (9, 10))}, extra=TRI, since=2020),
+    "cyclist": Plan({"Ride": (0.8, 2.2, 28, 12, (6, 7, 8, 9)), "Virtual Ride": (0.3, 1.1, 34, 8, LATE), "Weight Training": (0.15, 0.7, 0, 0, LATE)}, since=2023),
+    "runner": Plan({"Run": (0.62, 0.8, 11, 8, EARLY)}, trip=None, extra='[home_turf]\nsport = "run"\nname = "round the loch"\n', faster=0.15, since=2017, growth=1.1),
     "swimgym": Plan({"Weight Training": (0.45, 1.1, 0, 0, LATE), "Swim": (0.3, 0.8, 2.6, 0, EARLY), "Pilates": (0.1, 0.8, 0, 0, LATE)}, gps=False, trip=None),
     "beginner": Plan({"Run": (0.07, 0.5, 9, 6, LATE), "Walk": (0.05, 1.0, 5, 8, (11, 14))}, trip=None),
     "gaps": Plan({"Run": (0.3, 0.7, 10, 8, EARLY), "Rock Climbing": (0.15, 1.8, 0, 0, LATE)}, trip=None, gaps=[("2025-02-10", "2025-03-16"), ("2025-08-04", "2025-08-31")]),
     "rower": Plan({"Rowing": (0.45, 1.3, 10, 0, (6, 6, 7)), "Virtual Row": (0.3, 0.9, 0, 0, LATE), "Weight Training": (0.25, 1.0, 0, 0, LATE), "Ride": (0.12, 1.7, 26, 8, (9, 10)), "Run": (0.08, 0.6, 11, 6, LATE),
-                   "Walk": (0.06, 1.0, 5, 10, (12, 14)), "Yoga": (0.05, 0.6, 0, 0, LATE)}, extra=ROW),
+                   "Walk": (0.06, 1.0, 5, 10, (12, 14)), "Yoga": (0.05, 0.6, 0, 0, LATE)}, extra=ROW, since=2021),
     "busy": Plan({"Run": (0.9, 0.7, 12, 10, EARLY), "Ride": (0.9, 1.2, 25, 9, (8, 12, 17)), "Swim": (0.5, 0.9, 3, 0, EARLY), "Hike": (0.3, 1.5, 5, 40, (12, 13)), "Alpine Ski": (0.1, 4, 12, 60, (9,)),
                   "Surfing": (0.1, 1.4, 0, 0, (14,)), "Tennis": (0.15, 1.2, 0, 0, LATE), "Workout": (0.4, 0.5, 0, 0, LATE)}),
 }
@@ -118,6 +120,30 @@ def gpx(track: list[tuple[float, float]]) -> str:
     return f'<?xml version="1.0"?><gpx xmlns="http://www.topografix.com/GPX/1/1" version="1.1"><trk><trkseg>{pts}</trkseg></trk></gpx>'
 
 
+def earlier(plan: Plan, persona: str) -> list[list]:
+    """Years before, from `since`, at home and with no files: only the table is read for those. Each year is lighter than the next,
+    and the swims and gym only began last year, so the comparisons have something new to show."""
+    rng, rows, n = random.Random(f"{persona} before"), [], 1
+    for year in range(plan.since, YEAR):
+        scale = plan.growth ** (year - YEAR)
+        day = dt.date(year, 1, 1)
+        while day.year == year:
+            weekend = day.weekday() >= 5
+            season = 0.75 + 0.35 * math.sin((day.timetuple().tm_yday - 80) / 365 * 2 * math.pi)
+            for kind, (p, hrs, speed, climb, starts) in plan.sports.items():
+                if (kind in ("Swim", "Weight Training") and year < YEAR - 1) or rng.random() > p * scale * season * (1.35 if weekend else 0.9):
+                    continue
+                h = max(0.25, rng.gauss(hrs, hrs * 0.25))
+                km, n = h * speed * rng.uniform(0.85, 1.0), n + 1
+                outdoors = speed > 0 and kind not in ("Swim", "Virtual Ride", "Virtual Row")
+                start = dt.datetime.combine(day, dt.time(rng.choice(starts), rng.randrange(60)), ZoneInfo(HOME[3])).astimezone(dt.timezone.utc)
+                secs = round(h * 3600)
+                rows.append([n, start.strftime("%b %d, %Y, %I:%M:%S %p"), rng.choice(NAMES.get(kind, [kind])), kind, "", round(secs * 1.05), round(km, 2), "", round(secs * 1.05), secs,
+                             round(km * 1000, 1), round(km * climb, 1), 60 if outdoors else "", 120 if outdoors else "", 0])
+            day += dt.timedelta(days=1)
+    return rows
+
+
 def write(folder: Path, persona: str) -> None:
     plan, rng = PERSONAS[persona], random.Random(persona)
     out = folder / "strava"
@@ -127,7 +153,7 @@ def write(folder: Path, persona: str) -> None:
         shutil.rmtree(folder)
     (out / "activities").mkdir(parents=True)
     (folder / ".demo").touch()
-    rows, day, n = [], dt.date(YEAR, 1, 1), 1000
+    rows, day, n = [], dt.date(YEAR, 1, 1), 1_000_000
     while day.isoformat() <= plan.end:
         iso = day.isoformat()
         away = plan.trip and plan.trip[0] <= iso <= plan.trip[1]
@@ -158,6 +184,7 @@ def write(folder: Path, persona: str) -> None:
             rows.append([n, start.strftime("%b %d, %Y, %I:%M:%S %p"), rng.choice(NAMES.get(kind, [kind])), kind, "", round(secs * 1.05), round(km, 2), name, round(secs * 1.05), secs, round(km * 1000, 1),
                          round(up, 1), base if outdoors else "", round(high, 1) if outdoors else "", 0])
         day += dt.timedelta(days=1)
+    rows = earlier(plan, persona) + rows
     with (out / "activities.csv").open("w", newline="", encoding="utf-8") as f:
         csv.writer(f).writerows([HEADER, *rows])
     cfg = template(folder.name, YEAR, "strava").replace('city = ""', f'city = "{HOME[0]}"').replace('title = "My year in training"', 'title = "A made-up year in training"')

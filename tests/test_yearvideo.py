@@ -265,3 +265,51 @@ def test_weekend_warrior_and_all_hours(tmp_path):
     assert kind("weekend", [d + pd.Timedelta(hours=8 + i % 12) for i, d in enumerate(days) if d.day_of_week >= 5])["kind"] == "weekend"
     assert kind("all", [d + pd.Timedelta(hours=[6, 8, 9, 10, 12, 14, 15, 16, 18, 19][i % 10]) for i, d in enumerate(days[::2])])["kind"] == "any"
     assert kind("few", days[:10]) is None
+
+
+def weekly(start, end, kind="Run", hours=1.0, km=10.0, first=1):
+    return [row(first + i, f"{d:%b %d, %Y}, 9:00:00 AM", kind, hours, km) for i, d in enumerate(pd.date_range(start, end, freq="7D"))]
+
+
+def test_streak_carries_over_from_the_year_before(tmp_path):
+    rows = weekly("2024-10-07", "2025-02-24") + weekly("2025-04-07", "2025-05-05", first=100)
+    d, cfg = person(tmp_path, rows)
+    s = choose.build(d, cfg, dt.date(2025, 5, 31))[0]["streak"]
+    # 9 weeks in 2025 (6 Jan to 24 Feb, plus the week of 1 January, which had a session on 30 December) and 12 before it
+    assert (s["weeks"], s["carried"], s["start"], s["since"]) == (21, 12, 0, "2024-10-07")
+    cfg["history"] = False
+    s = choose.build(d, cfg, dt.date(2025, 5, 31))[0]["streak"]
+    assert (s["weeks"], s["carried"]) == (8, 0)
+
+
+def test_a_longer_streak_later_in_the_year_wins(tmp_path):
+    rows = weekly("2024-12-02", "2025-01-13") + weekly("2025-03-03", "2025-06-30", first=100)
+    s = choose.build(*person(tmp_path, rows), dt.date(2025, 6, 30))[0]["streak"]
+    assert (s["weeks"], s["carried"]) == (18, 0)
+
+
+def test_gains_on_last_year_and_lifetime_totals(tmp_path):
+    rows = weekly("2023-01-02", "2023-12-25", "Run", km=8) + weekly("2024-01-01", "2024-12-23", "Run", km=8, first=100) + weekly("2024-01-03", "2024-12-25", "Ride", 2, 60, first=200)
+    rows += weekly("2025-01-06", "2025-12-29", "Run", km=12, first=300) + weekly("2025-01-08", "2025-12-31", "Ride", 2, 40, first=400) + weekly("2025-01-10", "2025-12-26", "Swim", 1, 2, first=500)
+    data = choose.build(*person(tmp_path, rows))[0]
+    tops = {r["name"]: r["change"] for r in data["topSports"]}
+    assert tops == {"Running": "+50% on 2024", "Cycling": None, "Swimming": "New"}  # cycling fell, which is never said
+    life = data["before"]["lifetime"]
+    assert life["since"] == 2023 and [y["y"] for y in life["years"]] == [2023, 2024, 2025] and life["sessions"] == 52 + 104 + 155
+    gains = {s[3]: s[4] if len(s) > 4 else None for s in data["profile"]["finale"]}
+    assert gains["covered"] is None  # fewer km: 2,806 against 3,536
+    assert (gains["of training"], gains["on 155 days"]) == ("+33% on 2024", "+49% on 2024")
+
+
+def test_no_history_without_earlier_years(tmp_path):
+    data, left_out, _ = choose.build(*person(tmp_path, weekly("2025-01-06", "2025-12-29")))
+    assert data["before"] == {"last": None, "lifetime": None} and data["streak"]["carried"] == 0
+    assert "lifetime" in left_out and "top-sports" in left_out
+
+
+def test_distance_not_compared_when_last_year_lacks_it():
+    import pandas as pd
+    from yearvideo import history
+    now = pd.DataFrame({"km": [10.0] * 8 + [0.0] * 2})
+    assert history.fair_km(pd.DataFrame({"km": [9.0] * 7 + [0.0] * 3}), now)
+    assert not history.fair_km(pd.DataFrame({"km": [9.0] * 2 + [0.0] * 8}), now)

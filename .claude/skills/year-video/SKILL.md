@@ -120,6 +120,8 @@ Limits:
 
 **Getting faster.** `progress` appears by itself if running, cycling, swimming or erging pace clearly improved over the year. Every sport that improved gets a chart, so a triathlete might see "Faster at all three". It compares average pace in the first two months with the last two. Pace also changes with heat, hills, shorter sessions and easy days, so read the note `build` prints, and ask if it feels true to them. `sport` picks one or a list. `match` narrows it to comparable sessions, such as "parkrun" or "5k". Speed on the water is mostly tide, stream and wind, so only use it if they ask. Never turn a slower year into a scene.
 
+**Earlier years.** A Strava export holds every year, and the tool uses the ones before this year, without opening their files. A streak of weeks that began before 1 January carries over, as on Strava ("Every week since April 2021"). The finale and `top-sports` show gains on the same weeks of last year, so a year still going is compared fairly. Only gains are shown: never point out a drop yourself. `top-sports` ranks sports by days, as Strava does, and says much the same as `sport`, so use one of them. `lifetime` shows every year on Strava as a bar, with total hours, sessions and distance. `check` says how much history there is. If they'd rather leave earlier years out, set `history = false`. intervals.icu has none of this, except `top-sports` without gains, unless you also set `strava_folder` to a Strava export: earlier years then come from there, and this year still from intervals.icu. Sessions intervals.icu couldn't get from Strava go in `[[add]]`.
+
 **The link** at the bottom of every scene tells friends where to make their own. Set `watermark = false` if they don't want it.
 
 ## 5. Agree the running order

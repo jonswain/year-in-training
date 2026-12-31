@@ -8,7 +8,7 @@ from pathlib import Path
 
 import pandas as pd
 
-from . import colours, geo, pick, sessions, stats
+from . import colours, geo, history, pick, sessions, stats
 from .athlete import athlete
 from .paths import UserError
 from .pick import ORDER
@@ -60,12 +60,37 @@ def colour_groups(m: pd.DataFrame) -> tuple[list[dict], dict[str, str]]:
     return cats, {f: f if f in alone else REST for f in fams}
 
 
+def sport_names(m: pd.DataFrame, of: pd.DataFrame | None = None) -> pd.Series:
+    """Each session's sport as a headline, with rowing on the water and on the erg counted together if `m` has both.
+    `of` names another table's sessions the same way."""
+    both = {"water", "erg"} <= set(m["sport"])
+    return (m if of is None else of)["sport"].map(lambda s: "Rowing" if both and s in ("water", "erg") else FAMILIES[s].big)
+
+
 def sport_split(m: pd.DataFrame) -> list[dict]:
     """Share of hours by sport, with rowing on the water and on the erg counted together."""
-    both = {"water", "erg"} <= set(m["sport"])
-    name = m["sport"].map(lambda s: "Rowing" if both and s in ("water", "erg") else FAMILIES[s].big)
+    name = sport_names(m)
     g = m.groupby(name).agg(h=("h", "sum"), n=("id", "size")).sort_values("h", ascending=False)
     return [{"name": k, "h": float(r.h), "n": int(r.n), "pct": float(r.h / m["h"].sum() * 100)} for k, r in zip(g.index, g.itertuples())]
+
+
+def top_sports(m: pd.DataFrame, last: pd.DataFrame | None, year: int) -> list[dict]:
+    """Up to five sports by the number of days done, as Strava ranks them: distance if most sessions have one, else hours,
+    and the gain on the same weeks last year."""
+    name = sport_names(m)
+    before = sport_names(m, last) if last is not None else None
+    out = []
+    for n, g in m.groupby(name):
+        use_km = (g["km"] > 0).mean() > 0.6 and g["km"].sum() >= 1
+        col = "km" if use_km else "h"
+        v = float(g[col].sum())
+        old = last[before == n] if last is not None else None
+        then = None if old is None or (use_km and len(old) and not history.fair_km(old, g)) else float(old[col].sum())
+        change = "New" if old is not None and old.empty and g["date"].nunique() >= 5 else history.gain(v, then, year - 1)
+        out.append({"name": n, "cat": g.groupby("cat")["h"].sum().idxmax(), "days": int(g["date"].nunique()), "h": float(g["h"].sum()),
+                    "value": v, "unit": "km" if use_km else "hours", "dp": 0 if v >= 20 else 1, "change": change})
+    out.sort(key=lambda r: (-r["days"], -r["h"]))
+    return [{k: v for k, v in r.items() if k != "h"} for r in out[:5]]
 
 
 def sectors(m: pd.DataFrame, cats: list[dict]) -> list[dict]:
@@ -178,15 +203,21 @@ def switch(m: pd.DataFrame, cfg: dict) -> dict | None:
             "stats": [[int((after & new).sum()), "", b.many], [float(m.loc[after & new, "km"].sum()), "km", b.did], [int((after & old).sum()), "", a.many if (after & old).sum() != 1 else a.one]]}
 
 
-def finale(core: dict, events: list[dict], places: list[dict], longest_: list[dict]) -> list[list]:
+def finale(core: dict, events: list[dict], places: list[dict], longest_: list[dict], last: dict | None = None) -> list[list]:
+    """Up to eight figures. With last year to compare, a gain on it is a fifth item."""
     races = [r for e in events for r in e["races"]]
     wins = sum(r["place"] == 1 for r in races)
     v, s, peaks = core["vert"], core["streak"], core["peaks"]
+
+    def up(now: float, key: str) -> list[str]:
+        g = history.gain(now, last[key], last["year"]) if last else None
+        return [g] if g else []
+
     options = [
-        (True, [core["hours"], 0, "hours", "of training"]),
-        (True, [core["sessions"], 0, "sessions", f"on {core['activeDays']} days"]),
-        (core["distance"]["km"] >= 50, [core["distance"]["km"], 0, "km", "covered"]),
-        (v["everests"] >= 0.3, [v["everests"], 2, "Everests", "climbed"]),
+        (True, [core["hours"], 0, "hours", "of training", *up(core["hours"], "hours")]),
+        (True, [core["sessions"], 0, "sessions", f"on {core['activeDays']} days", *up(core["sessions"], "sessions")]),
+        (core["distance"]["km"] >= 50, [core["distance"]["km"], 0, "km", "covered", *up(core["distance"]["km"], "km")]),
+        (v["everests"] >= 0.3, [v["everests"], 2, "Everests", "climbed", *up(v["m"], "up")]),
         (s["weeks"] >= 4, [s["weeks"], 0, "weeks", "in a row"]),
         (bool(peaks) and peaks[0]["m"] >= 500, [peaks[0]["m"] if peaks else 0, 0, "m", "highest point"]),
         (True, [core["bigWeek"]["h"], 1, "hours", "biggest week"]),
@@ -214,6 +245,11 @@ def build(person: Path, cfg: dict, today: dt.date | None = None) -> tuple[dict, 
     m["cat"] = m["sport"].map(group)
     events, race_days = race_list(cfg, m)
     core = stats.core(m, start, end, [c["id"] for c in cats], race_days, cfg["places"])
+    old = sessions.earlier(person, cfg)
+    last_g = history.last_span(old, start, end)
+    core["streak"] = history.carry(core["streak"], old, start)
+    before = {"last": history.summary(last_g, start, end, m), "lifetime": history.lifetime(old, m)} if old is not None else None
+    tops = top_sports(m, last_g, cfg["year"])
     split, places, long_ = sport_split(m), countries(m, cfg), longest(m)
     turf, sw, faster = home_turf(m, cfg), switch(m, cfg), progress(m, cfg)
     kind = athlete(m)
@@ -238,6 +274,8 @@ def build(person: Path, cfg: dict, today: dt.date | None = None) -> tuple[dict, 
         "places": None if len(places) > 1 else "all in one country (or no GPS and no [[trips]])",
         "sport": None if len(split) > 1 else "only one sport",
         "streak": None if core["streak"]["weeks"] >= 3 else "no run of three weeks or more",
+        "top-sports": None if len(tops) > 1 else "only one sport",
+        "lifetime": None if before and before["lifetime"] else "needs a Strava export with at least 20 sessions from earlier years" if cfg["source"] == "strava" or cfg.get("strava_folder") else "needs a Strava export (strava_folder)",
         "athlete-type": None if kind else "fewer than 20 sessions",
         "vertical": None if vert["m"] >= 1000 else f"only {vert['m']:.0f} m of climbing",
         "highest": None if peaks and peaks[0]["m"] >= 500 else "nothing above 500 m",
@@ -262,7 +300,7 @@ def build(person: Path, cfg: dict, today: dt.date | None = None) -> tuple[dict, 
     for s in own:
         bars[s] = own_bars(person, s)
     bests = [{"name": b["name"], "value": str(b["value"]), "detail": b.get("detail", ""), "date": b["date"]} for b in cfg["bests"]]
-    score = pick.scores({**core, "sports": split, "places": places, "homeTurf": turf, "progress": faster, "athlete": kind}, m)
+    score = pick.scores({**core, "sports": split, "places": places, "homeTurf": turf, "progress": faster, "athlete": kind, "topSports": tops, "before": before}, m)
     notes = {s: pick.ALWAYS.get(s) or (score[s][1] if s in score else "made for you") for s in everything}
     possible = [s for s in everything if s not in left_out and s not in want.get("skip", [])]
     if want.get("order"):  # agreed with the person, so nothing is trimmed
@@ -282,10 +320,10 @@ def build(person: Path, cfg: dict, today: dt.date | None = None) -> tuple[dict, 
             "distanceFoot": " · ".join(f"{FAMILIES[s].label} {km_text(by_km[s])}" for s in by_km.index[:3]) + " km",
             "sportSub": nth,
             "route": {"from": {"name": home["city"], "at": [home["at"][1], home["at"][0]]}, "via": {"name": via[0], "at": list(reversed(geo.cities()[via[0]]))} if via else None},
-            "finale": finale(core, events, places, long_),
+            "finale": finale(core, events, places, long_, before and before["last"]),
         },
         **core, "sports": split, "events": events, "places": places, "homeTurf": turf, "switch": sw, "progress": faster, "athlete": kind,
-        "bests": bests, "longest": long_,
+        "bests": bests, "longest": long_, "topSports": tops, "before": before,
     }
     check_totals(data, m)
     return data, left_out, {**notes, "colours": says}

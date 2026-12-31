@@ -7,7 +7,7 @@ from pathlib import Path
 
 import pandas as pd
 
-from . import geo, sessions, stats
+from . import geo, history, sessions, stats
 from .sources import intervals
 from .sports import FAMILIES, known
 
@@ -34,6 +34,13 @@ def report(person: Path, cfg: dict) -> None:
     print("\nBy sport")
     for s, r in zip(g.index, g.itertuples()):
         print(f"  {s:<7} {r.n:4d} sessions {r.h:7.1f} h {r.km:8,.0f} km   {r.no_km} without distance   from: {r.types}")
+    old = sessions.earlier(person, cfg)
+    if old is not None and len(old):
+        start, end = stats.date_range(m, cfg)
+        last = history.last_span(old, start, end)
+        print(f"\nEarlier years: {len(old):,} sessions since {old['date'].min():%Y}, for comparisons, a carried-over streak and lifetime totals (history = false turns them off)")
+        if last is not None:
+            print(f"  Same weeks of {start.year - 1}: {len(last)} sessions, {last['h'].sum():.1f} h, {last['km'].sum():,.0f} km")
     where = m.groupby("zone").agg(n=("id", "size"), a=("date", "min"), b=("date", "max")).sort_values("a")
     print("\nTime zones")
     for z, r in zip(where.index, where.itertuples()):

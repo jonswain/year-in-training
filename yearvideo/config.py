@@ -14,15 +14,17 @@ from .sports import FAMILIES
 
 KEYS = {
     "title", "year", "end", "source", "strava_folder", "home", "trips", "scenes", "events", "bests", "places", "fix", "add", "switch",
-    "home_turf", "sports", "captions", "story", "colours", "progress", "watermark",
+    "home_turf", "sports", "captions", "story", "colours", "progress", "watermark", "history",
 }
 TEMPLATE = '''# Settings for one person's video. Only [home] is required; delete or ignore the rest.
 title = "My year in training"
 year = {year}
 source = "{source}"                # "strava" or "intervals"
-# strava_folder = '/path/to/export'  # if the export is not in people/{name}/strava/. Keep the single quotes, for Windows paths
+# strava_folder = '/path/to/export'  # if the export is not in people/{name}/strava/. Keep the single quotes, for Windows paths.
+#                                    With source = "intervals", earlier years come from here
 
 # watermark = false              # removes the small link to this project
+# history = false                # Strava only: ignore earlier years (no comparisons with last year, carried-over streak or lifetime totals)
 
 # How the year went, in your own words. It isn't shown: it gives whoever writes the captions something to work from.
 # story = """Trained for a first marathon in spring, then discovered swimming."""
@@ -223,6 +225,8 @@ def load(path: Path) -> dict:
         c["home_turf"]["sport"] = sports(c["home_turf"]["sport"], "[home_turf]")[0]
     c["colours"] = colours.read(c.get("colours", {}))
     c.setdefault("watermark", True)
+    if not isinstance(c.setdefault("history", True), bool):
+        raise UserError("config.toml: history should be true or false")
     if "progress" in c:
         want = c["progress"].get("sport")
         want = want if isinstance(want, list) else [want]

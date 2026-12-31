@@ -73,33 +73,56 @@ def read_file(path: Path) -> tuple[float | None, list]:
     return clock, thin([p for p in track if p != (0, 0)])
 
 
-def load(folder: Path, year: int, cache: Path) -> pd.DataFrame:
-    table = folder / "activities.csv"
-    if not table.is_file():
+def table(folder: Path) -> pd.DataFrame:
+    """activities.csv, checked, with a `utc` column."""
+    path = folder / "activities.csv"
+    if not path.is_file():
         raise UserError(f"No activities.csv in {folder}. Copy it there from the Strava export, with the activities folder if you have it.")
-    a = pd.read_csv(table, low_memory=False)
+    a = pd.read_csv(path, low_memory=False)
     missing = [c for c in NEEDED if c not in a.columns]
     if missing:
         raise UserError(f"activities.csv has no column called {', '.join(missing)}. Strava may have changed the file or written it in another language; found: {', '.join(map(str, a.columns[:12]))}")
-    a["utc"] = pd.to_datetime(a["Activity Date"], format="mixed", errors="coerce")
-    if a["utc"].isna().any():
-        raise UserError(f"Can't read {a['utc'].isna().sum()} dates in activities.csv, such as {a.loc[a['utc'].isna(), 'Activity Date'].iloc[0]!r}.")
-    # a day either side, because the local date can differ from the UTC date
-    a = a[(a["utc"] >= f"{year - 1}-12-31") & (a["utc"] < f"{year + 1}-01-02")].sort_values("utc", kind="stable")
-
-    def num(*names: str) -> pd.Series:
-        """First of the named columns that has a value."""
-        out = pd.Series(float("nan"), index=a.index)
-        for n in names:
-            if n in a.columns:
-                out = out.fillna(pd.to_numeric(a[n], errors="coerce"))
-        return out
-
     # Strava lists some columns twice; the second Distance is always metres, the first depends on the sport and units
     if "Distance.1" not in a.columns:
         raise UserError("activities.csv has only one Distance column, so its units are unclear. Please report this with the list of column names.")
-    km = num("Distance.1").fillna(0) / 1000
-    elapsed = num("Elapsed Time.1", "Elapsed Time")
+    a["utc"] = pd.to_datetime(a["Activity Date"], format="mixed", errors="coerce")
+    if a["utc"].isna().any():
+        raise UserError(f"Can't read {a['utc'].isna().sum()} dates in activities.csv, such as {a.loc[a['utc'].isna(), 'Activity Date'].iloc[0]!r}.")
+    return a.sort_values("utc", kind="stable")
+
+
+def numbers(a: pd.DataFrame, *names: str) -> pd.Series:
+    """First of the named columns that has a value."""
+    out = pd.Series(float("nan"), index=a.index)
+    for n in names:
+        if n in a.columns:
+            out = out.fillna(pd.to_numeric(a[n], errors="coerce"))
+    return out
+
+
+def basics(a: pd.DataFrame) -> pd.DataFrame:
+    """The columns every row needs, without opening any activity files."""
+    elapsed = numbers(a, "Elapsed Time.1", "Elapsed Time")
+    return pd.DataFrame({
+        "id": a["Activity ID"].astype(str), "name": a["Activity Name"].fillna("").astype(str).str.strip(), "type": a["Activity Type"], "utc": a["utc"],
+        "h": numbers(a, "Moving Time").where(lambda s: s > 0).fillna(elapsed).fillna(0) / 3600, "elapsed_h": elapsed.fillna(0) / 3600,
+        "km": numbers(a, "Distance.1").fillna(0) / 1000, "up": numbers(a, "Elevation Gain").fillna(0), "max_altitude": numbers(a, "Elevation High"),
+    })
+
+
+def earlier(folder: Path, year: int) -> pd.DataFrame:
+    """Every session before the year, for comparisons and lifetime totals. Their files are never opened, so there are no maps
+    or local clocks: a day's margin is kept, and sessions.py puts them in local time. `outdoors` is a guess, as without files."""
+    a = table(folder)
+    m = basics(a[a["utc"] < f"{year}-01-02"])
+    m["outdoors"] = (m["km"] > 0) & m["max_altitude"].notna()
+    return m.reset_index(drop=True)
+
+
+def load(folder: Path, year: int, cache: Path) -> pd.DataFrame:
+    a = table(folder)
+    # a day either side, because the local date can differ from the UTC date
+    a = a[(a["utc"] >= f"{year - 1}-12-31") & (a["utc"] < f"{year + 1}-01-02")]
 
     seen = json.loads(cache.read_text()) if cache.is_file() else {}
     clocks, tracks, unread = [], [], []
@@ -122,18 +145,13 @@ def load(folder: Path, year: int, cache: Path) -> pd.DataFrame:
         print(f"Couldn't read {len(unread)} activity files, so they have no map: {', '.join(unread[:5])}")
 
     has_files = any(tracks)
-    high = num("Elevation High")
-    m = pd.DataFrame({
-        "id": a["Activity ID"].astype(str), "name": a["Activity Name"].fillna("").astype(str).str.strip(), "type": a["Activity Type"],
-        "utc": a["utc"], "clock": pd.Series(clocks, index=a.index, dtype=float),
-        "h": num("Moving Time").where(lambda s: s > 0).fillna(elapsed).fillna(0) / 3600, "elapsed_h": elapsed.fillna(0) / 3600, "km": km,
-        "up": num("Elevation Gain").fillna(0), "max_altitude": high,
-        "race": num("Competition").fillna(0) > 0,
-    })
+    m = basics(a)
+    m["clock"] = pd.Series(clocks, index=a.index, dtype=float)
+    m["race"] = numbers(a, "Competition").fillna(0) > 0
     m["words"] = a["Activity Description"].map(caption_words) if "Activity Description" in a.columns else 0
     m["track"] = tracks
     m["lat"] = [t[0][0] if t else float("nan") for t in tracks]
     m["lon"] = [t[0][1] if t else float("nan") for t in tracks]
     # without the files, a session with both distance and altitude was almost certainly outdoors
-    m["outdoors"] = m["track"].map(len) > 1 if has_files else (km > 0) & high.notna()
+    m["outdoors"] = m["track"].map(len) > 1 if has_files else (m["km"] > 0) & m["max_altitude"].notna()
     return m.reset_index(drop=True)

@@ -7,10 +7,11 @@ import type { Race } from "../types";
 // The most recent events, if there are too many to fit. The headline still counts them all.
 const all = data.events.flatMap((e) => e.races);
 const wins = all.filter((r) => r.place === 1).length, podiums = all.filter((r) => r.place && r.place <= 3).length;
-const ROOM = 990, HEAD = 84, LINE = 82, CHIPS = 196;
-// One line per race if that fits, else a row of chips per event.
+const ROOM = 990, HEAD = 84, CHIPS = 196;
+// One line per race if that fits, closer together if need be, else a row of chips per event.
+const LINE = Math.min(82, Math.floor((ROOM - data.events.length * HEAD) / Math.max(1, all.length))), tight = LINE < 70;
 const single = data.events.every((e) => e.races.length === 1);
-const linesFit = data.events.length * HEAD + all.length * LINE <= ROOM;
+const linesFit = LINE >= 54;
 const mode = single ? "single" : linesFit ? "lines" : "chips";
 const shown = data.events.slice(-(mode === "single" ? 9 : mode === "chips" ? 6 : 99));
 const step = Math.min(mode === "single" ? 210 : CHIPS + 22, ROOM / Math.max(1, shown.length));
@@ -25,10 +26,11 @@ const headline = (count: number): [string, React.ReactNode] =>
     : podiums ? [n(podiums, "podium"), <><Em>{podiums}</Em> {podiums === 1 ? "podium" : "podiums"}</>]
       : [n(all.length, "race"), <><Em>{count}</Em> {all.length === 1 ? "race" : "races"}</>];
 
-const Medal: React.FC<{ r: Race; p: number }> = ({ r, p }) => {
+const Medal: React.FC<{ r: Race; p: number; small?: boolean }> = ({ r, p, small = false }) => {
   if (!r.place) return null;
+  const h = small ? 44 : 56;
   const [bg, ink] = MEDAL[r.place] ?? [tone("#1c3a54"), C.ink];
-  return <span style={{ minWidth: 92, height: 56, padding: "0 14px", boxSizing: "border-box", borderRadius: 14, background: bg, color: ink, font: `700 40px/56px ${DISPLAY}`, textAlign: "center", transform: `perspective(400px) rotateY(${(1 - p) * 180}deg)` }}>{ord(r.place)}</span>;
+  return <span style={{ minWidth: 92, height: h, padding: "0 14px", boxSizing: "border-box", borderRadius: small ? 11 : 14, background: bg, color: ink, font: `700 ${small ? 34 : 40}px/${h}px ${DISPLAY}`, textAlign: "center", transform: `perspective(400px) rotateY(${(1 - p) * 180}deg)` }}>{ord(r.place)}</span>;
 };
 
 export const Races: React.FC = () => {
@@ -58,15 +60,15 @@ export const Races: React.FC = () => {
           return (
             <div key={e.name + e.from} style={{ height: mode === "chips" ? step : undefined, borderTop: `1px solid ${C.line}` }}>
               <div style={{ display: "flex", justifyContent: "space-between", alignItems: "center", height: HEAD, opacity: head }}>
-                <span style={{ font: `700 50px/1 ${DISPLAY}`, whiteSpace: "nowrap" }}>{clip(e.name, 28)}</span><span style={{ font: `400 27px/1 ${BODY}`, color: C.ink2 }}>{span(e.from, e.to)}</span>
+                <span style={{ font: `700 50px/1 ${DISPLAY}`, whiteSpace: "nowrap" }}>{clip(e.name, 30)}</span><span style={{ font: `400 27px/1 ${BODY}`, color: C.ink2 }}>{span(e.from, e.to)}</span>
               </div>
               {mode === "lines" ? e.races.map((r, i) => {
                 const at = 20 + k++ * pace, p = prog(f, at, at + 24);
                 return (
                   <div key={i} style={{ display: "flex", alignItems: "center", gap: 24, height: LINE, borderTop: `1px solid ${C.line}`, opacity: p }}>
-                    <Medal r={r} p={p} />
-                    <span style={{ flex: 1, font: `500 30px/1.2 ${BODY}` }}>{clip(r.label, 34)}</span>
-                    <span style={{ font: `600 40px/1 ${DISPLAY}`, color: r.place === 1 ? C.ink : C.ink2 }}>{r.time}</span>
+                    {r.place || !podiums ? <Medal r={r} p={p} small={tight} /> : <span style={{ width: 92 }} />}
+                    <span style={{ flex: 1, font: `500 ${tight ? 28 : 30}px/1.2 ${BODY}` }}>{clip(r.label, tight ? 44 : 34)}</span>
+                    <span style={{ font: `600 ${tight ? 36 : 40}px/1 ${DISPLAY}`, color: r.place === 1 ? C.ink : C.ink2 }}>{r.time}</span>
                   </div>
                 );
               }) : (
